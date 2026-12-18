@@ -19,7 +19,7 @@ class ExchangeRateProviderRequest extends FormRequest
     {
         return [
             'driver' => ['required'],
-            'key' => ['required'],
+            'key' => $this->input('driver') === 'cnb' ? ['nullable'] : ['required'],
             'currencies' => ['nullable'],
             'currencies.*' => ['nullable'],
             'driver_config' => ['nullable'],
@@ -39,7 +39,12 @@ class ExchangeRateProviderRequest extends FormRequest
      */
     public function getExchangeRateProviderPayload()
     {
-        return collect($this->validated())
+        $validated = $this->validated();
+        if (($validated['driver'] ?? null) === 'cnb' && empty($validated['key'])) {
+            $validated['key'] = 'cnb';
+        }
+
+        return collect($validated)
             ->merge(['company_id' => $this->header('company')])
             ->toArray();
     }

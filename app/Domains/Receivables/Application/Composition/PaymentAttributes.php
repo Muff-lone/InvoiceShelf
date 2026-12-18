@@ -23,7 +23,9 @@ final class PaymentAttributes
      */
     public static function fromInput(array $validated, int|string|null $companyId, int $creatorId): array
     {
-        $currencyId = Customer::find($validated['customer_id'] ?? null)->currency_id;
+        $currencyId = ! empty($validated['currency_id'])
+            ? (int) $validated['currency_id']
+            : Customer::find($validated['customer_id'] ?? null)?->currency_id;
         $homeCurrency = CompanySetting::getSetting('currency', $companyId);
         $rate = (string) $homeCurrency !== (string) $currencyId ? (float) ($validated['exchange_rate'] ?? null) : 1;
 

@@ -74,6 +74,7 @@ export const API = {
   PAYMENTS: '/api/v1/payments',
   PAYMENTS_DELETE: '/api/v1/payments/delete',
   PAYMENT_METHODS: '/api/v1/payment-methods',
+  BANK_TRANSACTIONS: '/api/v1/bank-transactions',
 
   // Custom Fields
   CUSTOM_FIELDS: '/api/v1/custom-fields',

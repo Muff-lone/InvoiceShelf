@@ -5,7 +5,7 @@ import type { ApiResponse, ListParams } from '@/scripts/types/api'
 
 export interface CreateExchangeRateProviderPayload {
   driver: string
-  key: string
+  key?: string | null
   active?: boolean
   currencies?: string[]
   driver_config?: Record<string, string>
@@ -67,7 +67,7 @@ export interface ConfigDriversResponse {
 
 export interface SupportedCurrenciesParams {
   driver: string
-  key: string
+  key?: string | null
   driver_config?: Record<string, string>
 }
 
@@ -103,8 +103,10 @@ export const exchangeRateService = {
 
   // Exchange Rates
   // Backend returns { exchangeRate: [number] } or { error: string }
-  async getRate(currencyId: number): Promise<ExchangeRateResponse> {
-    const { data } = await client.get(`${API.CURRENCIES}/${currencyId}/exchange-rate`)
+  async getRate(currencyId: number, date?: string): Promise<ExchangeRateResponse> {
+    const { data } = await client.get(`${API.CURRENCIES}/${currencyId}/exchange-rate`, {
+      params: date ? { date } : undefined,
+    })
     const raw = data as Record<string, unknown>
 
     if (raw.exchangeRate && Array.isArray(raw.exchangeRate)) {

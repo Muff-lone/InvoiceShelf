@@ -43,7 +43,11 @@ class InvoicesRequest extends FormRequest
             'constant_symbol' => 'nullable|string|max:10',
             'specific_symbol' => 'nullable|string|max:20',
             'payment_method' => 'nullable|string|max:100',
+            'company_bank_account_id' => 'nullable|integer',
+            'vat_regime' => 'nullable|string|max:40',
+            'vat_clause_text' => 'nullable|string|max:1000',
             'customer_id' => 'required',
+            'currency_id' => 'nullable|integer|exists:currencies,id',
             'invoice_number' => ['required', $this->uniqueNumber()],
             'exchange_rate' => $this->foreignCurrency() ? 'required' : 'nullable',
             'discount' => 'numeric|required',
@@ -101,11 +105,12 @@ class InvoicesRequest extends FormRequest
     {
         $homeCurrency = CompanySetting::getSetting('currency', $this->header('company'));
         $billed = Customer::find($this->customer_id);
+        $documentCurrency = $this->input('currency_id') ?: $billed?->currency_id;
 
-        if (! $homeCurrency || ! $billed) {
+        if (! $homeCurrency || ! $documentCurrency) {
             return false;
         }
 
-        return (string) $billed->currency_id !== $homeCurrency;
+        return (string) $documentCurrency !== (string) $homeCurrency;
     }
 }

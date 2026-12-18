@@ -364,6 +364,13 @@
 
     @php
         $isVatPayer = $invoice->company ? (method_exists($invoice->company, 'isVatPayer') ? $invoice->company->isVatPayer() : (bool) ($invoice->company->vat_payer ?? true)) : true;
+        $showSupplierVatId = method_exists($invoice, 'shouldDisplaySupplierVatId')
+            ? $invoice->shouldDisplaySupplierVatId()
+            : ($isVatPayer && !empty($invoice->company?->vat_id));
+        $vatRegime = method_exists($invoice, 'resolvedVatRegime')
+            ? $invoice->resolvedVatRegime()
+            : ($isVatPayer ? 'standard_vat' : 'non_vat_payer');
+        $vatClause = method_exists($invoice, 'resolvedVatClause') ? $invoice->resolvedVatClause() : null;
         $isCreditNote = method_exists($invoice, 'isCreditNote') && $invoice->isCreditNote();
         $logoSrc = null;
         if ($logo) {
@@ -438,14 +445,14 @@
                             <td class="id-value">{{ $companyIco }}</td>
                         </tr>
                     @endif
-                    @if ($isVatPayer && !empty($invoice->company?->vat_id))
+                    @if ($showSupplierVatId)
                         <tr>
                             <td class="id-label">DIČ</td>
                             <td class="id-value">{{ $invoice->company->vat_id }}</td>
                         </tr>
                     @endif
                 </table>
-                @if (!$isVatPayer)
+                @if (in_array($vatRegime, ['non_vat_payer', 'identified_person_domestic'], true))
                     <div style="font-size: 11px; color: #5E5E5E; margin-top: 6px;">@lang('pdf_not_vat_payer')</div>
                 @endif
                 @if (!empty($invoice->company?->registry_info))
@@ -494,26 +501,48 @@
         <tr>
             <td width="50%" class="payment-box">
                 @php
-                    $bankAccount = $invoice->company?->bank_account_number ?? null;
-                    if (!empty($invoice->company?->bank_account_prefix)) {
-                        $bankAccount = $invoice->company->bank_account_prefix . '-' . $bankAccount;
+                    $bank = method_exists($invoice, 'resolvedBankAccount')
+                        ? $invoice->resolvedBankAccount()
+                        : [
+                            'bank_name' => $invoice->company?->bank_name,
+                            'account_prefix' => $invoice->company?->bank_account_prefix,
+                            'account_number' => $invoice->company?->bank_account_number,
+                            'bank_code' => $invoice->company?->bank_code,
+                            'iban' => $invoice->company?->bank_iban,
+                            'bic' => $invoice->company?->bank_bic,
+                        ];
+                    $nationalAccount = $bank['formatted_national'] ?? null;
+                    if (empty($nationalAccount) && !empty($bank['account_number'])) {
+                        $nationalAccount = (!empty($bank['account_prefix']) ? $bank['account_prefix'] . '-' : '')
+                            . $bank['account_number']
+                            . (!empty($bank['bank_code']) ? '/' . $bank['bank_code'] : '');
                     }
-                    if (!empty($invoice->company?->bank_code)) {
-                        $bankAccount .= '/' . $invoice->company->bank_code;
-                    }
-                    if (empty($bankAccount) && !empty($invoice->company?->bank_iban)) {
-                        $bankAccount = $invoice->company->bank_iban;
-                    }
+                    $docCurrencyCode = strtoupper((string) ($invoice->currency?->code ?? $invoice->customer?->currency?->code ?? 'CZK'));
+                    $bankAccount = ($docCurrencyCode === 'EUR' && !empty($bank['iban']))
+                        ? $bank['iban']
+                        : ($nationalAccount ?: ($bank['iban'] ?? null));
                     $variableSymbol = !empty($invoice->variable_symbol)
                         ? $invoice->variable_symbol
                         : preg_replace('/[^0-9]/', '', (string) $invoice->invoice_number);
                     $paymentMethodLabel = $invoice->formattedPaymentMethod ?? ($invoice->payment_method ?: 'Převodem');
                 @endphp
                 <table width="100%" cellspacing="0" cellpadding="0">
+                    @if (!empty($bank['bank_name']))
+                        <tr>
+                            <td class="box-label-white" style="font-size: 11px; opacity: 0.9;">Banka</td>
+                            <td class="box-value-white" style="font-size: 11px; opacity: 0.9;">{{ $bank['bank_name'] }}</td>
+                        </tr>
+                    @endif
                     <tr>
-                        <td class="box-label-white">Bankovní účet</td>
+                        <td class="box-label-white">{{ $bankAccount === ($bank['iban'] ?? null) && !empty($bank['iban']) ? 'IBAN' : 'Bankovní účet' }}</td>
                         <td class="box-value-white-bold">{{ $bankAccount ?: '-' }}</td>
                     </tr>
+                    @if (!empty($nationalAccount) && $bankAccount !== $nationalAccount)
+                        <tr>
+                            <td class="box-label-white" style="font-size: 11px; opacity: 0.85;">Číslo účtu</td>
+                            <td class="box-value-white" style="font-size: 11px; opacity: 0.85;">{{ $nationalAccount }}</td>
+                        </tr>
+                    @endif
                     <tr>
                         <td class="box-label-white">Variabilní symbol</td>
                         <td class="box-value-white-bold">{{ $variableSymbol ?: $invoice->invoice_number }}</td>
@@ -534,16 +563,16 @@
                         <td class="box-label-white">Způsob platby</td>
                         <td class="box-value-white">{{ $paymentMethodLabel }}</td>
                     </tr>
-                    @if (!empty($invoice->company?->bank_iban) && $bankAccount !== $invoice->company->bank_iban)
+                    @if (!empty($bank['iban']) && $bankAccount !== $bank['iban'])
                         <tr>
                             <td class="box-label-white" style="font-size: 11px; opacity: 0.85;">IBAN</td>
-                            <td class="box-value-white" style="font-size: 11px; opacity: 0.85;">{{ $invoice->company->bank_iban }}</td>
+                            <td class="box-value-white" style="font-size: 11px; opacity: 0.85;">{{ $bank['iban'] }}</td>
                         </tr>
                     @endif
-                    @if (!empty($invoice->company?->bank_bic))
+                    @if (!empty($bank['bic']))
                         <tr>
                             <td class="box-label-white" style="font-size: 11px; opacity: 0.85;">BIC / SWIFT</td>
-                            <td class="box-value-white" style="font-size: 11px; opacity: 0.85;">{{ $invoice->company->bank_bic }}</td>
+                            <td class="box-value-white" style="font-size: 11px; opacity: 0.85;">{{ $bank['bic'] }}</td>
                         </tr>
                     @endif
                 </table>

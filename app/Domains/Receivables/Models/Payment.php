@@ -283,6 +283,7 @@ class Payment extends Model implements HasMedia
         $clauses = [
             'search' => fn ($wanted) => $query->whereSearch($wanted),
             'payment_number' => fn ($wanted) => $query->paymentNumber($wanted),
+            'variable_symbol' => fn ($wanted) => $query->where($this->qualifyColumn('variable_symbol'), 'LIKE', '%'.$wanted.'%'),
             'payment_id' => fn ($wanted) => $query->wherePayment($wanted),
             'payment_method_id' => fn ($wanted) => $query->paymentMethod($wanted),
             'customer_id' => fn ($wanted) => $query->whereCustomer($wanted),
@@ -486,7 +487,7 @@ class Payment extends Model implements HasMedia
     public function getExtraFields(): array
     {
         $method = $this->paymentMethod;
-        $money = format_money_pdf($this->amount, $this->customer->currency);
+        $money = format_money_pdf($this->amount, $this->currency ?? $this->customer?->currency);
 
         return [
             '{PAYMENT_DATE}' => $this->formattedPaymentDate,

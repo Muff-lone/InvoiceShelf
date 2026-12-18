@@ -60,7 +60,9 @@ class CustomerService
             || $customer->payments()->exists()
             || $customer->recurringInvoices()->exists();
 
-        if (($customer->currency_id !== ($attributes['currency_id'] ?? null)) && $hasCurrencyLockedActivity) {
+        $submittedCurrencyId = $attributes['currency_id'] ?? $customer->currency_id;
+
+        if (((int) $customer->currency_id !== (int) $submittedCurrencyId) && $hasCurrencyLockedActivity) {
             throw ValidationException::withMessages([
                 'currency_id' => ['you_cannot_edit_currency'],
             ]);

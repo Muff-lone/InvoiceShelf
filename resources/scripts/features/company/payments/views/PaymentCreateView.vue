@@ -20,6 +20,35 @@
       </BasePageHeader>
 
       <BaseCard container-class="p-4 md:p-5">
+        <div
+          v-if="!isEdit"
+          class="pb-5 mb-5 border-b border-line-light"
+        >
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <BaseInputGroup
+              :label="$t('payments.quick_match_vs')"
+              :help-text="$t('payments.quick_match_vs_help')"
+              class="flex-1"
+            >
+              <BaseInput
+                v-model="quickVs"
+                type="text"
+                :placeholder="$t('payments.variable_symbol')"
+                @keyup.enter.prevent="findInvoiceByVariableSymbol"
+              />
+            </BaseInputGroup>
+            <BaseButton
+              type="button"
+              variant="primary-outline"
+              :loading="isMatchingVs"
+              :disabled="isMatchingVs || !quickVs.trim()"
+              @click="findInvoiceByVariableSymbol"
+            >
+              {{ $t('payments.find_by_vs') }}
+            </BaseButton>
+          </div>
+        </div>
+
         <BaseInputGrid>
           <BaseInputGroup :label="$t('payments.date')" :content-loading="isLoadingContent" required>
             <BaseDatePicker v-model="paymentStore.currentPayment.payment_date" :content-loading="isLoadingContent" :calendar-button="true" calendar-button-icon="calendar" />
@@ -40,9 +69,24 @@
             />
           </BaseInputGroup>
 
+          <BaseInputGroup :label="$t('payments.currency')" :content-loading="isLoadingContent">
+            <BaseMultiselect
+              v-model="paymentStore.currentPayment.currency_id"
+              :options="currencyOptions"
+              value-prop="id"
+              label="label"
+              track-by="label"
+              searchable
+              :can-deselect="false"
+              :can-clear="false"
+              :content-loading="isLoadingContent"
+              @update:model-value="onPaymentCurrencyChange"
+            />
+          </BaseInputGroup>
+
           <BaseInputGroup :label="$t('payments.amount')" :content-loading="isLoadingContent" required>
             <BaseMoney
-              :key="String(paymentStore.currentPayment.currency)"
+              :key="paymentStore.currentPayment.currency_id ?? 'default'"
               v-model="amount"
               :currency="paymentStore.currentPayment.currency"
               :content-loading="isLoadingContent"
@@ -68,6 +112,30 @@
               :options="paymentStore.paymentModes"
               :placeholder="$t('payments.select_payment_mode')"
               searchable
+            />
+          </BaseInputGroup>
+
+          <BaseInputGroup
+            v-if="bankAccountOptions.length"
+            :content-loading="isLoadingContent"
+            :label="$t('payments.select_bank_account')"
+          >
+            <BaseMultiselect
+              v-model="paymentStore.currentPayment.company_bank_account_id"
+              :options="bankAccountOptions"
+              value-prop="value"
+              label="label"
+              track-by="label"
+              :content-loading="isLoadingContent"
+              :placeholder="$t('invoices.select_bank_account')"
+            />
+          </BaseInputGroup>
+
+          <BaseInputGroup :content-loading="isLoadingContent" :label="$t('payments.variable_symbol')">
+            <BaseInput
+              v-model="paymentStore.currentPayment.variable_symbol"
+              :content-loading="isLoadingContent"
+              type="text"
             />
           </BaseInputGroup>
 
@@ -153,7 +221,9 @@ import { usePaymentStore } from '../store'
 import CustomFieldInput from '@/scripts/features/shared/custom-fields/CustomFieldInput.vue'
 import { useCustomFields } from '@/scripts/features/shared/custom-fields/use-custom-fields'
 import { useCompanyStore } from '../../../../stores/company.store'
+import { useGlobalStore } from '../../../../stores/global.store'
 import { useNotificationStore } from '../../../../stores/notification.store'
+import { sortCurrenciesCzechFirst } from '../../../../utils/currencies'
 import { handleApiError, getErrorTranslationKey } from '../../../../utils/error-handling'
 import { invoiceService } from '../../../../api/services/invoice.service'
 import { customerService } from '../../../../api/services/customer.service'
@@ -168,16 +238,46 @@ const customFieldValidationScope = 'customFields'
 const paymentStore = usePaymentStore()
 const exchangeRateStore = paymentStore as unknown as Record<string, unknown> & { showExchangeRate: boolean }
 const companyStore = useCompanyStore()
+const globalStore = useGlobalStore()
 const notificationStore = useNotificationStore()
+
+void globalStore.fetchCurrencies()
 
 const isSaving = ref(false)
 const isLoadingInvoices = ref(false)
+const isMatchingVs = ref(false)
+const quickVs = ref('')
+const preservePrefill = ref(false)
 const invoiceList = ref<Invoice[]>([])
 const paymentFields = ref(['customer', 'company', 'customerCustom', 'payment', 'paymentCustom'])
 
+const currencyOptions = computed(() =>
+  sortCurrenciesCzechFirst(globalStore.currencies).map((c) => ({
+    id: c.id,
+    label: `${c.code} — ${c.name}`,
+  })),
+)
+
+const bankAccountOptions = computed(() =>
+  (companyStore.selectedCompany?.bank_accounts ?? [])
+    .filter((account) => account.is_active !== false && account.id)
+    .map((account) => ({
+      value: account.id as number,
+      label: [
+        account.label,
+        account.currency_code ? `(${account.currency_code})` : '',
+        account.formatted_national_account || account.iban
+          ? `· ${account.formatted_national_account || account.iban}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+    })),
+)
+
 const amount = computed<number>({
   get: () => paymentStore.currentPayment.amount / 100,
-  set: (value) => { paymentStore.currentPayment.amount = Math.round(value * 100) },
+  set: (value) => { paymentStore.currentPayment.amount = Math.round((Number(value) || 0) * 100) },
 })
 
 const allocatedAmount = computed(() => paymentStore.currentPayment.allocations.reduce((total, allocation) => total + allocation.amount, 0))
@@ -209,7 +309,9 @@ watch(
   () => paymentStore.currentPayment.customer_id,
   (customerId, previousCustomerId) => {
     if (!customerId) return
-    if (previousCustomerId && customerId !== previousCustomerId) paymentStore.currentPayment.allocations = []
+    if (previousCustomerId && customerId !== previousCustomerId && !preservePrefill.value) {
+      paymentStore.currentPayment.allocations = []
+    }
     void onCustomerChange(customerId)
   },
   { immediate: true },
@@ -218,11 +320,81 @@ watch(
 async function setInvoiceFromUrl(): Promise<void> {
   try {
     const invoice = (await invoiceService.get(Number(route.params.id))).data
+    preservePrefill.value = true
     paymentStore.currentPayment.customer_id = invoice.customer_id
+    paymentStore.currentPayment.currency_id = invoice.currency_id
+    if (invoice.currency) {
+      paymentStore.currentPayment.currency = invoice.currency
+    }
+    paymentStore.currentPayment.company_bank_account_id = invoice.company_bank_account_id ?? null
+    paymentStore.currentPayment.variable_symbol = invoice.variable_symbol ?? null
     paymentStore.currentPayment.allocations = [{ invoice_id: invoice.id, amount: invoice.due_amount }]
     if (paymentStore.currentPayment.amount === 0) paymentStore.currentPayment.amount = invoice.due_amount
   } catch {
     // The normal form remains usable if the originating invoice no longer exists.
+  }
+}
+
+async function findInvoiceByVariableSymbol(): Promise<void> {
+  const vs = quickVs.value.trim()
+  if (!vs) return
+
+  isMatchingVs.value = true
+  try {
+    const dueResponse = await invoiceService.list({
+      variable_symbol: vs,
+      status: 'DUE',
+      limit: 20,
+    })
+    let candidate = dueResponse.data.find(
+      (inv) => inv.type === 'INVOICE' && inv.status !== 'DRAFT' && inv.due_amount > 0,
+    )
+
+    if (!candidate) {
+      const allResponse = await invoiceService.list({
+        variable_symbol: vs,
+        limit: 20,
+      })
+      candidate = allResponse.data.find(
+        (inv) => inv.type === 'INVOICE' && inv.status !== 'DRAFT' && inv.due_amount > 0,
+      )
+    }
+
+    if (!candidate) {
+      notificationStore.showNotification({
+        type: 'error',
+        message: t('payments.vs_no_open_invoice', { vs }),
+      })
+      return
+    }
+
+    preservePrefill.value = true
+    paymentStore.currentPayment.customer_id = candidate.customer_id
+    paymentStore.currentPayment.currency_id = candidate.currency_id
+    if (candidate.currency) {
+      paymentStore.currentPayment.currency = candidate.currency
+    } else {
+      const matchedCurrency = globalStore.currencies.find((c) => c.id === candidate!.currency_id)
+      if (matchedCurrency) {
+        paymentStore.currentPayment.currency = matchedCurrency
+      }
+    }
+    paymentStore.currentPayment.company_bank_account_id = candidate.company_bank_account_id ?? null
+    paymentStore.currentPayment.variable_symbol = candidate.variable_symbol ?? vs
+    paymentStore.currentPayment.amount = candidate.due_amount
+    paymentStore.currentPayment.allocations = [
+      { invoice_id: candidate.id, amount: candidate.due_amount },
+    ]
+
+    notificationStore.showNotification({
+      type: 'success',
+      message: t('payments.vs_matched_invoice', { number: candidate.invoice_number }),
+    })
+  } catch (error) {
+    const normalized = handleApiError(error)
+    notificationStore.showNotification({ type: 'error', message: normalized.message })
+  } finally {
+    isMatchingVs.value = false
   }
 }
 
@@ -237,15 +409,39 @@ async function onCustomerChange(customerId: number): Promise<void> {
     const customer = customerResponse.data
     paymentStore.currentPayment.customer = customer
     paymentStore.currentPayment.selectedCustomer = customer
-    if (customer.currency) {
+    if (
+      !isEdit.value &&
+      !preservePrefill.value &&
+      !paymentStore.currentPayment.currency_id &&
+      customer.currency
+    ) {
       paymentStore.currentPayment.currency = customer.currency
       paymentStore.currentPayment.currency_id = customer.currency.id
     }
   } catch {
     invoiceList.value = []
   } finally {
+    preservePrefill.value = false
     isLoadingInvoices.value = false
   }
+}
+
+function onPaymentCurrencyChange(value: unknown): void {
+  const currencyId = value ? Number(value) : null
+  if (!currencyId) return
+
+  const currency = globalStore.currencies.find((c) => c.id === currencyId)
+  if (currency) {
+    paymentStore.currentPayment.currency = currency
+  }
+
+  // Drop allocations pointing to invoices in another currency
+  const allowedIds = new Set(
+    invoiceList.value.filter((inv) => inv.currency_id === currencyId).map((inv) => inv.id),
+  )
+  paymentStore.currentPayment.allocations = paymentStore.currentPayment.allocations.filter((a) =>
+    allowedIds.has(a.invoice_id),
+  )
 }
 
 function availableInvoices(selectedInvoiceId: number): Invoice[] {
@@ -261,12 +457,20 @@ function availableInvoices(selectedInvoiceId: number): Invoice[] {
 const eligibleInvoices = computed<Invoice[]>(() => invoiceList.value.filter(isEligibleInvoice))
 
 function isEligibleInvoice(invoice: Invoice): boolean {
-  return invoice.type === 'INVOICE' && invoice.status !== 'DRAFT' && invoice.due_amount > 0
+  const paymentCurrencyId = paymentStore.currentPayment.currency_id
+  return (
+    invoice.type === 'INVOICE' &&
+    invoice.status !== 'DRAFT' &&
+    invoice.due_amount > 0 &&
+    (!paymentCurrencyId || invoice.currency_id === paymentCurrencyId)
+  )
 }
 
 function onManualCustomerSelect(): void {
+  preservePrefill.value = false
   paymentStore.currentPayment.allocations = []
   paymentStore.currentPayment.amount = 0
+  paymentStore.currentPayment.currency_id = null
   const params: Record<string, unknown> = { userId: paymentStore.currentPayment.customer_id }
   if (route.params.id) params.model_id = route.params.id
   void paymentStore.getNextNumber(params, true)
@@ -315,6 +519,10 @@ async function submitPaymentData(): Promise<void> {
     customer_id: current.customer_id,
     amount: current.amount,
     payment_method_id: current.payment_method_id,
+    company_bank_account_id: current.company_bank_account_id,
+    variable_symbol: current.variable_symbol,
+    constant_symbol: current.constant_symbol,
+    specific_symbol: current.specific_symbol,
     notes: current.notes,
     currency_id: current.currency_id,
     exchange_rate: current.exchange_rate,

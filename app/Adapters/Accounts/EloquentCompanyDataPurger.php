@@ -14,6 +14,7 @@ use App\Domains\Purchases\Models\SupplierCreditItem;
 use App\Domains\Purchases\Models\SupplierPayment;
 use App\Domains\Purchases\Models\SupplierPaymentAllocation;
 use App\Domains\Purchases\Models\SupplierRefund;
+use App\Domains\Receivables\Models\BankTransaction;
 use App\Domains\Receivables\Models\PaymentAllocation;
 use App\Platform\Recurrence\Models\RecurrenceOccurrence;
 use Illuminate\Database\Eloquent\Model;
@@ -45,8 +46,10 @@ class EloquentCompanyDataPurger implements CompanyDataPurger
         PaymentAllocation::query()
             ->whereIn('payment_id', $company->payments()->select('id'))
             ->delete();
+        BankTransaction::query()->forCompany($company->id)->delete();
         $company->payments()->delete();
         $company->paymentMethods()->delete();
+        $company->bankAccounts()->delete();
         $company->customFieldValues()->delete();
         $company->customFields()->delete();
 

@@ -13,6 +13,7 @@ import type {
 import type {
   Invoice,
   InvoiceItem,
+  InvoiceVatRegime,
   DiscountType,
   CreateCreditNotePayload,
 } from '../../../types/domain/invoice'
@@ -99,6 +100,9 @@ export interface InvoiceFormData {
   unique_hash?: string
   exchange_rate?: number | null
   currency_id?: number
+  company_bank_account_id: number | null
+  vat_regime: InvoiceVatRegime | null
+  vat_clause_text: string | null
 }
 
 function createInvoiceStub(): InvoiceFormData {
@@ -134,6 +138,9 @@ function createInvoiceStub(): InvoiceFormData {
     fields: [],
     selectedNote: null,
     selectedCurrency: '',
+    company_bank_account_id: null,
+    vat_regime: null,
+    vat_clause_text: null,
   }
 }
 
@@ -271,6 +278,10 @@ export const useInvoiceStore = defineStore('invoice', {
 
     setInvoiceData(invoice: Invoice): void {
       Object.assign(this.newInvoice, invoice)
+
+      if (invoice.currency) {
+        this.newInvoice.selectedCurrency = invoice.currency
+      }
 
       if (this.newInvoice.tax_per_item === 'YES') {
         this.newInvoice.items.forEach((item) => {
@@ -443,6 +454,25 @@ export const useInvoiceStore = defineStore('invoice', {
       }
     },
 
+    selectBankAccountForCurrency(currencyId?: number | null): void {
+      const companyStore = useCompanyStore()
+      const accounts = (companyStore.selectedCompany?.bank_accounts ?? []).filter(
+        (account) => account.is_active !== false && account.id,
+      )
+
+      if (!accounts.length) {
+        this.newInvoice.company_bank_account_id = null
+        return
+      }
+
+      const exactMatch =
+        accounts.find((account) => account.currency_id === currencyId && account.is_default) ??
+        accounts.find((account) => account.currency_id === currencyId)
+
+      const fallback = accounts.find((account) => account.is_default) ?? accounts[0]
+      this.newInvoice.company_bank_account_id = (exactMatch ?? fallback)?.id ?? null
+    },
+
     async selectCustomer(id: number): Promise<unknown> {
       const { customerService } = await import(
         '../../../api/services/customer.service'
@@ -451,7 +481,15 @@ export const useInvoiceStore = defineStore('invoice', {
       this.newInvoice.customer = response.data as unknown as Customer
       this.newInvoice.customer_id = response.data.id
       if (response.data.currency) {
-        this.newInvoice.currency_id = (response.data.currency as { id: number }).id
+        const customerCurrency = response.data.currency as unknown as Currency
+        this.newInvoice.currency_id = customerCurrency.id
+        this.newInvoice.selectedCurrency = customerCurrency
+        this.selectBankAccountForCurrency(customerCurrency.id)
+      } else {
+        const companyStore = useCompanyStore()
+        this.selectBankAccountForCurrency(
+          this.newInvoice.currency_id ?? companyStore.selectedCompanyCurrency?.id ?? null,
+        )
       }
       return response
     },
@@ -509,7 +547,26 @@ export const useInvoiceStore = defineStore('invoice', {
       const companySettings = companySettingsParam ?? companyStore.selectedCompanySettings
 
       if (companyCurrency || companyStore.selectedCompanyCurrency) {
-        this.newInvoice.selectedCurrency = companyCurrency ?? companyStore.selectedCompanyCurrency!
+        const defaultCurrency = companyCurrency ?? companyStore.selectedCompanyCurrency!
+        this.newInvoice.selectedCurrency = defaultCurrency
+        if (!isEdit && !this.newInvoice.currency_id) {
+          this.newInvoice.currency_id = defaultCurrency.id
+        }
+      }
+
+      if (!isEdit && !this.newInvoice.vat_regime) {
+        const companyVatRegime = companyStore.selectedCompany?.vat_regime
+        if (companyVatRegime === 'non_vat_payer') {
+          this.newInvoice.vat_regime = 'non_vat_payer'
+        } else if (companyVatRegime === 'identified_person') {
+          this.newInvoice.vat_regime = 'identified_person_domestic'
+        } else {
+          this.newInvoice.vat_regime = 'standard_vat'
+        }
+      }
+
+      if (!isEdit && !this.newInvoice.company_bank_account_id) {
+        this.selectBankAccountForCurrency(this.newInvoice.currency_id ?? null)
       }
 
       // If customer is specified in route query

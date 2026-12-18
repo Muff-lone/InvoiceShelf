@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Platform\Persistence;
 
 use App\Domains\Accounts\Models\Company;
+use App\Domains\Accounts\Models\CompanyBankAccount;
 use App\Domains\Accounts\Models\CompanyInvitation;
 use App\Domains\Accounts\Models\CompanySetting;
 use App\Domains\Accounts\Models\ImpersonationLog;
@@ -34,6 +35,7 @@ use App\Domains\Purchases\Models\SupplierCreditItem;
 use App\Domains\Purchases\Models\SupplierPayment;
 use App\Domains\Purchases\Models\SupplierPaymentAllocation;
 use App\Domains\Purchases\Models\SupplierRefund;
+use App\Domains\Receivables\Models\BankTransaction;
 use App\Domains\Receivables\Models\Payment;
 use App\Domains\Receivables\Models\PaymentAllocation;
 use App\Domains\Receivables\Models\PaymentMethod;
@@ -82,7 +84,9 @@ final class ModelIdentityMap
     {
         return [
             'address' => Address::class,
+            'bank_transaction' => BankTransaction::class,
             'company' => Company::class,
+            'company_bank_account' => CompanyBankAccount::class,
             'company_invitation' => CompanyInvitation::class,
             'company_setting' => CompanySetting::class,
             'country' => Country::class,

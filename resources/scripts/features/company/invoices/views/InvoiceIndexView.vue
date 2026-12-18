@@ -256,7 +256,7 @@
           <template #cell-total="{ row }">
             <BaseFormatMoney
               :amount="row.data.total"
-              :currency="row.data.customer.currency"
+              :currency="row.data.currency ?? row.data.customer?.currency"
             />
           </template>
 
@@ -447,7 +447,7 @@
           <template #cell-total="{ row }">
             <BaseFormatMoney
               :amount="row.data.total"
-              :currency="row.data.customer?.currency"
+              :currency="row.data.currency ?? row.data.customer?.currency"
             />
           </template>
 

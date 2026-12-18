@@ -177,7 +177,12 @@ class ExchangeRateProviderController extends Controller
      */
     public function getRate(Request $request, Currency $currency)
     {
-        $quote = $this->exchangeRateLookup->quote($currency, $request->header('company'));
+        $date = $request->query('date');
+        $quote = $this->exchangeRateLookup->quote(
+            $currency,
+            $request->header('company'),
+            is_string($date) ? $date : null,
+        );
 
         if ($quote !== null) {
             return response()->json(['exchangeRate' => $quote]);

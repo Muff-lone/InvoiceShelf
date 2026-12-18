@@ -3,128 +3,176 @@
 namespace App\Domains\Sales\Support;
 
 use App\Domains\Sales\Models\Invoice;
+use App\Support\CzechIban;
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Output\QROutputInterface;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 
 class PaymentQrService
 {
     /**
-     * Determines the optimal QR code payload (Czech SPD or SEPA EPC) for the invoice, if supported.
+     * Determines the optimal QR code payload (Czech SPAYD 1.0 or SEPA EPC) for
+     * the invoice from its immutable bank account snapshot.
      */
     public function generatePayload(Invoice $invoice): ?string
     {
         if (
-            $invoice->status === 'PAID'
-            || $invoice->paid_status === 'PAID'
+            $invoice->status === Invoice::STATUS_COMPLETED
+            || $invoice->status === 'PAID'
+            || $invoice->paid_status === Invoice::STATUS_PAID
             || $invoice->due_amount <= 0
             || (method_exists($invoice, 'isCreditNote') && $invoice->isCreditNote())
+            || (! empty($invoice->payment_method) && $invoice->payment_method !== 'bank_transfer')
         ) {
             return null;
         }
-        
-        $company = $invoice->company;
-        $currencyCode = $invoice->currency ? $invoice->currency->code : null;
-        
-        // Priority 1: CZK uses Czech SPD (QR Platba)
-        if ($currencyCode === 'CZK') {
-            if (!empty($company->bank_iban) || (!empty($company->bank_account_number) && !empty($company->bank_code))) {
-                return $this->generateSpdPayload($invoice);
-            }
+
+        $bank = $invoice->resolvedBankAccount();
+        $qrMode = $bank['qr_mode'] ?? 'auto';
+
+        if ($qrMode === 'none') {
+            return null;
         }
 
-        // Priority 2: EUR uses SEPA EPC
-        if ($currencyCode === 'EUR' && !empty($company->bank_iban)) {
-            return $this->generateEpcPayload($invoice);
+        $iban = CzechIban::normalize($bank['iban'] ?? null)
+            ?? CzechIban::fromCzechAccount(
+                $bank['account_number'] ?? null,
+                $bank['bank_code'] ?? null,
+                $bank['account_prefix'] ?? null,
+            );
+
+        if (empty($iban)) {
+            return null;
+        }
+
+        $bank['iban'] = $iban;
+        $currencyCode = strtoupper((string) ($invoice->currency?->code ?? $invoice->customer?->currency?->code ?? ''));
+
+        if ($currencyCode === 'CZK') {
+            return $this->generateSpdPayload($invoice, $bank, 'CZK');
+        }
+
+        if ($currencyCode === 'EUR') {
+            if ($qrMode === 'spayd') {
+                return $this->generateSpdPayload($invoice, $bank, 'EUR');
+            }
+
+            if ($qrMode === 'epc') {
+                return $this->generateEpcPayload($invoice, $bank);
+            }
+
+            $customerCountry = strtoupper((string) ($invoice->customer?->billingAddress?->country?->code ?? ''));
+            if (in_array($customerCountry, ['CZ', 'SK'], true)) {
+                return $this->generateSpdPayload($invoice, $bank, 'EUR');
+            }
+
+            if ($customerCountry !== '') {
+                return $this->generateEpcPayload($invoice, $bank);
+            }
+
+            // Default when customer has no billing country on file: Czech/Slovak IBAN -> SPAYD EUR, foreign IBAN -> SEPA EPC
+            if (str_starts_with($iban, 'CZ') || str_starts_with($iban, 'SK')) {
+                return $this->generateSpdPayload($invoice, $bank, 'EUR');
+            }
+
+            return $this->generateEpcPayload($invoice, $bank);
         }
 
         return null;
     }
 
     /**
-     * Generate the Base64 image data for the QR code payload.
+     * Generate a local Base64 PNG data URI for the QR code payload (100% offline,
+     * compatible with both dompdf and Gotenberg).
      */
     public function generateQrBase64(string $payload): ?string
     {
-        try {
-            $url = 'https://chart.googleapis.com/chart?chs=150x150&cht=qr&chl=' . urlencode($payload) . '&choe=UTF-8&chld=M|0';
-            $image = @file_get_contents($url);
-            if ($image) {
-                return 'data:image/png;base64,' . base64_encode($image);
-            }
-        } catch (\Exception $e) {
-            // Silently fail if external API is unreachable
+        if (trim($payload) === '') {
+            return null;
         }
+
+        try {
+            $options = new QROptions([
+                'outputType' => QROutputInterface::GDIMAGE_PNG,
+                'eccLevel' => EccLevel::M,
+                'scale' => 5,
+                'quietzoneSize' => 2,
+                'outputBase64' => true,
+            ]);
+
+            $result = (new QRCode($options))->render($payload);
+
+            if (is_string($result) && str_starts_with($result, 'data:image/')) {
+                return $result;
+            }
+
+            if (is_string($result) && $result !== '') {
+                return 'data:image/png;base64,'.base64_encode($result);
+            }
+        } catch (\Throwable) {
+            // Gracefully degrade if GD fails
+        }
+
         return null;
     }
 
-    private function generateSpdPayload(Invoice $invoice): string
+    /**
+     * @param  array<string, mixed>  $bank
+     */
+    private function generateSpdPayload(Invoice $invoice, array $bank, string $currencyCode): string
     {
-        $company = $invoice->company;
         $amount = number_format($invoice->due_amount / 100, 2, '.', '');
-        
-        $payload = "SPD*1.0*AM:{$amount}*CC:CZK";
+        $iban = (string) $bank['iban'];
+        $bic = strtoupper(str_replace(' ', '', (string) ($bank['bic'] ?? '')));
 
-        if (!empty($company->bank_iban)) {
-            $payload .= "*IB:" . strtoupper(str_replace(' ', '', $company->bank_iban));
-        } else {
-            $account = $company->bank_account_number;
-            if (!empty($company->bank_account_prefix)) {
-                $account = $company->bank_account_prefix . '-' . $account;
-            }
-            $payload .= "*ACC:" . $account . '/' . $company->bank_code;
+        $acc = $bic !== '' ? "{$iban}+{$bic}" : $iban;
+        $payload = "SPD*1.0*AM:{$amount}*CC:{$currencyCode}*ACC:{$acc}";
+
+        $vs = $this->extractDigits(! empty($invoice->variable_symbol) ? $invoice->variable_symbol : $invoice->invoice_number, 10);
+        if ($vs !== '') {
+            $payload .= '*X-VS:'.$vs;
         }
 
-        // Variable symbol prioritizes the explicit variable_symbol column, falling back to invoice_number digits
-        $rawVs = ! empty($invoice->variable_symbol) ? $invoice->variable_symbol : $invoice->invoice_number;
-        $vs = preg_replace('/[^0-9]/', '', (string) $rawVs);
-        if (! empty($vs)) {
-            // Truncate VS to 10 digits as per spec
-            $payload .= '*X-VS:'.substr($vs, 0, 10);
+        $ks = $this->extractDigits($invoice->constant_symbol, 4);
+        if ($ks !== '') {
+            $payload .= '*X-KS:'.$ks;
         }
 
-        if (! empty($invoice->constant_symbol)) {
-            $ks = preg_replace('/[^0-9]/', '', (string) $invoice->constant_symbol);
-            if (! empty($ks)) {
-                $payload .= '*X-KS:'.substr($ks, 0, 4);
-            }
+        $ss = $this->extractDigits($invoice->specific_symbol, 10);
+        if ($ss !== '') {
+            $payload .= '*X-SS:'.$ss;
         }
 
-        if (! empty($invoice->specific_symbol)) {
-            $ss = preg_replace('/[^0-9]/', '', (string) $invoice->specific_symbol);
-            if (! empty($ss)) {
-                $payload .= '*X-SS:'.substr($ss, 0, 10);
-            }
-        }
-
-        $payload .= '*MSG:'.substr('Invoice '.$invoice->invoice_number, 0, 60);
+        $cleanMsg = preg_replace('/[\*\r\n]+/', ' ', 'Faktura '.$invoice->invoice_number) ?? '';
+        $payload .= '*MSG:'.mb_substr(trim($cleanMsg), 0, 60);
 
         return $payload;
     }
 
-    private function generateEpcPayload(Invoice $invoice): string
+    /**
+     * SEPA Credit Transfer QR (EPC069-12 v002).
+     *
+     * @param  array<string, mixed>  $bank
+     */
+    private function generateEpcPayload(Invoice $invoice, array $bank): string
     {
         $company = $invoice->company;
         $amount = number_format($invoice->due_amount / 100, 2, '.', '');
-        
-        $beneficiary = $company->bank_account_holder ?: $company->name;
-        // Limit beneficiary to 70 chars
-        $beneficiary = mb_substr($beneficiary, 0, 70);
-        
-        $iban = strtoupper(str_replace(' ', '', $company->bank_iban));
-        $bic = strtoupper(str_replace(' ', '', $company->bank_bic ?? ''));
 
-        // EPC Barcode format
-        // 1: BCD
-        // 2: 002 (Version)
-        // 3: 1 (Charset 1=UTF-8)
-        // 4: SCT (SEPA Credit Transfer)
-        // 5: BIC (optional)
-        // 6: Beneficiary name
-        // 7: IBAN
-        // 8: Amount
-        // 9: Purpose (optional)
-        // 10: Remittance Information (Structured or Unstructured)
-        // 11: Remittance Information
-        
-        $lines = [
+        $beneficiary = (string) ($bank['account_holder'] ?: ($company?->name ?: 'Beneficiary'));
+        $beneficiary = mb_substr(trim((string) preg_replace('/[\r\n]+/', ' ', $beneficiary)), 0, 70);
+
+        $iban = (string) $bank['iban'];
+        $bic = strtoupper(str_replace(' ', '', (string) ($bank['bic'] ?? '')));
+
+        $vs = $this->extractDigits(! empty($invoice->variable_symbol) ? $invoice->variable_symbol : $invoice->invoice_number, 10);
+        $remittance = $vs !== ''
+            ? "VS:{$vs} Invoice {$invoice->invoice_number}"
+            : "Invoice {$invoice->invoice_number}";
+        $remittance = mb_substr($remittance, 0, 140);
+
+        return implode("\n", [
             'BCD',
             '002',
             '1',
@@ -132,13 +180,22 @@ class PaymentQrService
             $bic,
             $beneficiary,
             $iban,
-            'EUR' . $amount,
-            '', // Purpose
-            '', // Structured Remittance
-            'Invoice ' . $invoice->invoice_number, // Unstructured Remittance
-            '' // Beneficiary to originator info
-        ];
+            'EUR'.$amount,
+            '',
+            '',
+            $remittance,
+            '',
+        ]);
+    }
 
-        return implode("\n", $lines);
+    private function extractDigits(?string $value, int $maxLength): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', $value) ?? '';
+
+        return $digits !== '' ? substr($digits, 0, $maxLength) : '';
     }
 }

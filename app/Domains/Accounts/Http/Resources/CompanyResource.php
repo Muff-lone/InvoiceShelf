@@ -32,7 +32,8 @@ class CompanyResource extends JsonResource
             'ico' => $company->ico ?? $company->tax_id,
             'vat_id' => $company->vat_id,
             'tax_id' => $company->tax_id ?? $company->ico,
-            'vat_payer' => (bool) ($company->vat_payer ?? true),
+            'vat_payer' => $company->isVatPayer(),
+            'vat_regime' => $company->vatRegime(),
             'registry_info' => $company->registry_info,
             'bank_name' => $company->bank_name,
             'bank_account_holder' => $company->bank_account_holder,
@@ -41,6 +42,11 @@ class CompanyResource extends JsonResource
             'bank_account_prefix' => $company->bank_account_prefix,
             'bank_account_number' => $company->bank_account_number,
             'bank_code' => $company->bank_code,
+            'bank_accounts' => CompanyBankAccountResource::collection(
+                $company->relationLoaded('bankAccounts')
+                    ? $company->bankAccounts
+                    : $company->bankAccounts()->with('currency')->get()
+            ),
             'logo' => $company->logo,
             'logo_path' => $company->logo_path,
             'unique_hash' => $company->unique_hash,

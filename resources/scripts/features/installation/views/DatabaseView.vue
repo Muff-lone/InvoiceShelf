@@ -55,7 +55,7 @@
         <div class="mb-6">
           <BaseInputGroup
             :label="$t('wizard.database.db_path')"
-            help-text="Absolute path or path relative to the project root. Defaults to storage/app/database.sqlite."
+            :help-text="$t('wizard.database.sqlite_path_help')"
             required
           >
             <BaseInput v-model="databaseData.database_name" type="text" />

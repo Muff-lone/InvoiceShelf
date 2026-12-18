@@ -395,7 +395,7 @@
                         <td class="attribute-label">@lang($invoice->isCreditNote() ? 'pdf_credit_note_date' : 'pdf_invoice_date')</td>
                         <td class="attribute-value"> &nbsp;{{ $invoice->formattedInvoiceDate }}</td>
                     </tr>
-                    @if ($invoice->company?->isVatPayer() ?? true)
+                    @if (($invoice->company?->isVatPayer() ?? true) || in_array($invoice->resolvedVatRegime(), ['eu_b2b_reverse_charge', 'domestic_reverse_charge', 'third_country_outside_scope'], true))
                         <tr>
                             <td class="attribute-label">@lang('pdf_taxable_supply_date')</td>
                             <td class="attribute-value"> &nbsp;{{ $invoice->formattedTaxableSupplyDate }}</td>

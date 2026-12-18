@@ -111,6 +111,11 @@ const ERROR_TRANSLATION_MAP: Record<string, string> = {
   'recurrence_frequency_invalid': 'errors.recurrence_frequency_invalid',
   'invalid_address': 'errors.invalid_address',
   'Email could not be sent to this email address.': 'errors.email_could_not_be_sent',
+  'fio_token_missing': 'errors.fio_token_missing',
+  'fio_rate_limit_wait_30s': 'errors.fio_rate_limit_wait_30s',
+  'fio_api_error': 'errors.fio_api_error',
+  'fio_api_unreachable': 'errors.fio_api_unreachable',
+  'bank_transaction_already_matched': 'errors.bank_transaction_already_matched',
 }
 
 /**

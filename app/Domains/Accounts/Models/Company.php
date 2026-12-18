@@ -79,7 +79,31 @@ class Company extends Model implements HasMedia
      */
     public function isVatPayer(): bool
     {
+        if (! empty($this->vat_regime)) {
+            return $this->vat_regime === 'vat_payer';
+        }
+
         return (bool) ($this->vat_payer ?? true);
+    }
+
+    /**
+     * Whether this company is registered as a Czech Identified Person (§ 6g–6l ZDPH).
+     */
+    public function isIdentifiedPerson(): bool
+    {
+        return $this->vat_regime === 'identified_person';
+    }
+
+    /**
+     * Canonical VAT registration status ('vat_payer' | 'non_vat_payer' | 'identified_person').
+     */
+    public function vatRegime(): string
+    {
+        if (! empty($this->vat_regime)) {
+            return $this->vat_regime;
+        }
+
+        return (bool) ($this->vat_payer ?? true) ? 'vat_payer' : 'non_vat_payer';
     }
 
     /**
@@ -198,6 +222,14 @@ class Company extends Model implements HasMedia
     public function paymentMethods(): HasMany
     {
         return $this->hasMany(PaymentMethod::class);
+    }
+
+    /**
+     * Bank accounts configured for invoicing and payment matching.
+     */
+    public function bankAccounts(): HasMany
+    {
+        return $this->hasMany(CompanyBankAccount::class)->orderBy('sort_order')->orderBy('id');
     }
 
     /**

@@ -34,6 +34,15 @@ export type DiscountType = 'fixed' | 'percentage'
 
 export type InvoiceType = 'INVOICE' | 'CREDIT_NOTE'
 
+export type InvoiceVatRegime =
+  | 'standard_vat'
+  | 'non_vat_payer'
+  | 'identified_person_domestic'
+  | 'eu_b2b_reverse_charge'
+  | 'domestic_reverse_charge'
+  | 'exempt'
+  | 'third_country_outside_scope'
+
 export interface CreditNoteRef {
   id: number
   invoice_number: string
@@ -128,6 +137,10 @@ export interface Invoice {
   base_tax: number
   base_due_amount: number
   currency_id: number
+  company_bank_account_id?: number | null
+  bank_account_snapshot?: Record<string, unknown> | null
+  vat_regime?: InvoiceVatRegime | null
+  vat_clause_text?: string | null
   formatted_created_at: string
   invoice_pdf_url: string
   formatted_invoice_date: string
@@ -160,6 +173,11 @@ export interface CreateInvoicePayload {
   specific_symbol?: string | null
   payment_method?: string | null
   customer_id: number
+  currency_id?: number | null
+  exchange_rate?: number | null
+  company_bank_account_id?: number | null
+  vat_regime?: InvoiceVatRegime | null
+  vat_clause_text?: string | null
   template_name?: string | null
   notes?: string | null
   discount_type?: DiscountType

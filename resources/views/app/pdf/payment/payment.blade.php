@@ -360,7 +360,7 @@
                     @if ($unallocatedAmount > 0)
                         <tr>
                             <td class="attribute-label">@lang('unapplied_credit')</td>
-                            <td class="attribute-value"> &nbsp;{!! format_money_pdf($unallocatedAmount, $payment->customer->currency) !!}</td>
+                            <td class="attribute-value"> &nbsp;{!! format_money_pdf($unallocatedAmount, $payment->currency ?: $payment->customer?->currency) !!}</td>
                         </tr>
                     @endif
                 </table>
@@ -370,7 +370,7 @@
     </div>
     <div class="total-display-box">
         <p class="total-display-label">@lang('pdf_payment_amount_received_label')</p>
-        <span class="amount">{!! format_money_pdf($payment->amount, $payment->customer->currency) !!}</span>
+        <span class="amount">{!! format_money_pdf($payment->amount, $payment->currency ?: $payment->customer?->currency) !!}</span>
     </div>
     <div class="notes">
         @if ($notes)

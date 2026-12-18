@@ -67,7 +67,7 @@
           <h2 class="font-semibold text-section text-heading">{{ $t('payments.allocations') }}</h2>
           <div class="text-sm text-muted">
             {{ $t('payments.unapplied_credit') }}:
-            <BaseFormatMoney :amount="paymentUnallocatedAmount" :currency="currentPayment.customer?.currency" class="font-medium text-heading" />
+            <BaseFormatMoney :amount="paymentUnallocatedAmount" :currency="paymentCurrency" class="font-medium text-heading" />
           </div>
         </div>
         <div v-if="paymentAllocations.length" class="divide-y divide-line-light">
@@ -79,7 +79,7 @@
               <span v-else class="font-medium text-heading">{{ $t('payments.invoice') }}</span>
               <span v-if="allocation.invoice?.formatted_invoice_date" class="block mt-0.5 text-xs text-muted">{{ allocation.invoice.formatted_invoice_date }}</span>
             </div>
-            <BaseFormatMoney :amount="allocation.amount" :currency="currentPayment.customer?.currency" class="font-medium text-heading" />
+            <BaseFormatMoney :amount="allocation.amount" :currency="paymentCurrency" class="font-medium text-heading" />
           </div>
         </div>
         <p v-else class="py-2 text-sm text-muted">{{ $t('payments.no_allocations') }}</p>
@@ -116,7 +116,7 @@
         :meta="payment.formatted_payment_date"
       >
         <template #amount>
-          <BaseFormatMoney :amount="payment.amount" :currency="payment.customer?.currency" />
+          <BaseFormatMoney :amount="payment.amount" :currency="payment.currency ?? payment.customer?.currency" />
         </template>
       </RecordListItem>
     </RecordListPane>

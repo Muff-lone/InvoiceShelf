@@ -203,7 +203,9 @@
     "step_of": "Step {step} of {count}",
     "actions_for": "Actions for {name}",
     "select_named": "Select {name}",
-    "about_page": "About {page}"
+    "about_page": "About {page}",
+    "cc_placeholder": "Optional: CC recipient",
+    "bcc_placeholder": "Optional: BCC recipient"
   },
   "dashboard": {
     "load_failed": "The dashboard could not be loaded.",
@@ -690,7 +692,25 @@
       "cash": "Cash",
       "card": "Card",
       "cod": "Cash on Delivery"
-    }
+    },
+    "currency": "Invoice Currency",
+    "select_currency": "Select currency",
+    "bank_account": "Bank Account",
+    "select_bank_account": "Select bank account",
+    "bank_account_currency_mismatch": "Note: The selected bank account currency differs from the invoice currency.",
+    "no_bank_account_for_currency": "No bank account is configured for {currency}. Using the default company account.",
+    "vat_regime": "VAT Regime",
+    "vat_regimes": {
+      "standard_vat": "Standard VAT",
+      "non_vat_payer": "Non-VAT Payer",
+      "identified_person_domestic": "Identified Person — Domestic (no VAT)",
+      "eu_b2b_reverse_charge": "EU B2B Reverse Charge",
+      "domestic_reverse_charge": "Domestic Reverse Charge (§ 92a)",
+      "third_country_outside_scope": "Export / Place of supply outside EU",
+      "exempt": "VAT Exempt Supply"
+    },
+    "vat_clause_text": "Custom VAT Clause (optional)",
+    "allocated_payments": "Allocated Payments"
   },
   "recurring_invoices": {
     "title": "Recurring Invoices",
@@ -888,7 +908,41 @@
     "allocated": "Allocated",
     "unapplied_credit": "Unapplied Credit",
     "remove_allocation": "Remove allocation",
-    "allocation_exceeds_amount": "Invoice allocations cannot exceed the payment amount."
+    "allocation_exceeds_amount": "Invoice allocations cannot exceed the payment amount.",
+    "currency": "Payment Currency",
+    "variable_symbol": "Variable Symbol",
+    "quick_match_vs": "Match Invoice by Variable Symbol",
+    "quick_match_vs_help": "Enter the variable symbol from the bank payment to automatically fill customer, currency, amount and invoice allocation.",
+    "find_by_vs": "Find & Match",
+    "vs_matched_invoice": "Matched with invoice {number}",
+    "vs_no_open_invoice": "No open unpaid invoice found for variable symbol {vs}.",
+    "recorded_payments": "Recorded Payments",
+    "bank_matching": "Bank Payment Matching",
+    "import_statement": "Import Statement",
+    "import_statement_title": "Bank Statement Import & Auto-Matching",
+    "import_statement_help": "Upload a bank statement (.csv, .gpc, .xml CAMT.053) or sync via Fio API. Incoming payments with a matching Variable Symbol and currency are paired automatically.",
+    "select_bank_account": "Bank Account",
+    "all_bank_accounts": "All bank accounts",
+    "choose_statement_file": "Statement file (.csv, .gpc, .xml)",
+    "sync_fio": "Sync Fio Bank",
+    "run_auto_match": "Auto-match Pending",
+    "import_summary": "Imported {imported} movements, auto-matched {matched}, skipped {skipped} duplicates.",
+    "auto_match_summary": "Automatically matched {matched} payments.",
+    "fio_sync_summary": "Fio sync complete: {imported} new movements, {matched} matched.",
+    "match_status_pending": "Pending Match",
+    "match_status_matched": "Matched",
+    "match_status_ignored": "Ignored",
+    "no_bank_transactions": "No bank movements in this view.",
+    "counterparty": "Counterparty",
+    "message": "Payment Message",
+    "suggested_invoices": "Suggested Invoices",
+    "pair_with_invoice": "Match with {number}",
+    "pair_selected": "Match Selected",
+    "select_invoice_to_pair": "Select open invoice to match…",
+    "ignore_transaction": "Ignore",
+    "restore_transaction": "Move to Pending",
+    "paired_successfully": "Payment matched with invoice successfully.",
+    "matched_payment": "Payment {number}"
   },
   "expenses": {
     "title": "Expenses",
@@ -1446,7 +1500,40 @@
       "delete_company_modal_label": "Please type {company} to confirm",
       "ico": "Company ID (IČO)",
       "vat_payer": "VAT Payer",
-      "registry_info": "Commercial Register Entry"
+      "registry_info": "Commercial Register Entry",
+      "vat_regime": "VAT Regime",
+      "vat_regimes": {
+        "vat_payer": "VAT Payer",
+        "non_vat_payer": "Non-VAT Payer",
+        "identified_person": "Identified Person (§ 6g–6l Czech VAT Act)"
+      },
+      "bank_accounts": "Invoicing Bank Accounts",
+      "bank_accounts_description": "Configure bank accounts (e.g. CZK and EUR) that can be switched on invoices and matched automatically by currency.",
+      "bank_account_card_title": "Bank Account #{number}",
+      "add_bank_account": "Add Bank Account",
+      "remove_bank_account": "Remove Account",
+      "bank_account_label": "Account Label",
+      "bank_account_label_placeholder": "e.g. Main CZK Account or EUR Account",
+      "bank_account_currency": "Account Currency",
+      "bank_name": "Bank Name",
+      "bank_account_holder": "Account Holder",
+      "bank_account_prefix": "Account Prefix",
+      "bank_account_number": "Account Number",
+      "bank_code": "Bank Code",
+      "bank_iban": "IBAN",
+      "bank_iban_help": "Calculated automatically for Czech account numbers if left empty.",
+      "bank_bic": "BIC / SWIFT",
+      "qr_mode": "QR Payment Format",
+      "qr_modes": {
+        "auto": "Automatic (SPAYD for CZ/SK, SEPA EPC for EU)",
+        "spayd": "Czech QR Payment (SPAYD 1.0)",
+        "epc": "European SEPA QR (EPC)",
+        "none": "Do not print QR code"
+      },
+      "bank_is_default": "Default account for this currency",
+      "fio_api_token": "Fio Bank API Token (optional)",
+      "fio_token_configured": "Fio API token is saved (leave blank to keep existing)",
+      "clear_fio_token": "Clear saved Fio token"
     },
     "custom_fields": {
       "title": "Custom Fields",
@@ -1776,7 +1863,8 @@
       "currency_in_used": "The following currencies are already active on another provider. Please remove these currencies from selection to activate this provider again.",
       "fetch_latest": "Fetch the latest exchange rate",
       "empty_title": "No exchange rate providers yet",
-      "empty_description": "Connect a provider to fetch rates for documents in other currencies."
+      "empty_description": "Connect a provider to fetch rates for documents in other currencies.",
+      "cnb": "Czech National Bank (ČNB)"
     },
     "tax_types": {
       "title": "Tax Types",
@@ -2093,7 +2181,9 @@
       "db_path": "Database Path",
       "overwrite": "Overwrite existing database and proceed",
       "overwrite_confirm_desc": "This will permanently wipe the selected database before installation continues. Make sure you do not need any existing data.",
-      "desc": "Create a database on your server and set the credentials using the form below."
+      "desc": "Create a database on your server and set the credentials using the form below.",
+      "sqlite_path_help": "Absolute path or path relative to the project root. Defaults to storage/app/database.sqlite.",
+      "hostname": "Database Host"
     },
     "permissions": {
       "permissions": "Permissions",
@@ -2316,7 +2406,12 @@
     "recurring_invoice_failed": "The invoice could not be generated. The schedule will try again.",
     "recurring_invoice_send_failed": "The invoice was created but could not be emailed to the customer. It was kept as a draft.",
     "purchase_recurring_template_invalid": "This schedule no longer passes validation. Open it and save it to see what needs fixing.",
-    "purchase_recurring_tax_exceeds_amount": "Purchase tax cannot exceed the expense amount."
+    "purchase_recurring_tax_exceeds_amount": "Purchase tax cannot exceed the expense amount.",
+    "bank_transaction_already_matched": "This bank transaction has already been matched.",
+    "fio_token_missing": "Configure a Fio API token on this bank account in Company Info first.",
+    "fio_rate_limit_wait_30s": "Fio Bank API allows one request every 30 seconds. Please wait a moment and try again.",
+    "fio_api_unreachable": "Could not connect to Fio Bank API.",
+    "fio_api_error": "Fio Bank API returned an error. Check your API token."
   },
   "pdf_estimate_label": "Estimate",
   "pdf_estimate_number": "Estimate Number",
@@ -2742,5 +2837,36 @@
   "pdf_payment_method_bank_transfer": "Bank Transfer",
   "pdf_payment_method_cash": "Cash",
   "pdf_payment_method_card": "Card",
-  "pdf_payment_method_cod": "Cash on Delivery"
+  "pdf_payment_method_cod": "Cash on Delivery",
+  "pdf_bank_name": "Bank",
+  "pdf_account_holder": "Account Holder",
+  "pdf_bank_account_number": "Account Number",
+  "pdf_qr_payment": "QR Payment",
+  "pdf_vat_reverse_charge_eu": "Reverse charge — VAT to be accounted for by the recipient (Article 196 of Council Directive 2006/112/EC).",
+  "pdf_vat_reverse_charge_domestic": "Reverse charge — tax to be paid by the customer (§ 92a of the Czech VAT Act).",
+  "pdf_vat_outside_scope": "Place of supply outside the EU — outside the scope of domestic VAT.",
+  "pdf_vat_exempt": "Supply exempt from VAT.",
+  "pdf_exchange_rate_label": "Exchange rate (ČNB)",
+  "pdf_tax_base_in_home_currency": "Tax base ({currency})",
+  "pdf_tax_in_home_currency": "VAT ({currency})",
+  "register_invitation": {
+    "loading": "Loading invitation details...",
+    "invalid_title": "Invalid Invitation",
+    "go_to_login": "Go to Login",
+    "title": "Create Your Account",
+    "invited_to_join": "You've been invited to join {company} as {role}",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "confirm_password": "Confirm Password",
+    "already_have_account": "Already have an account? Log in",
+    "submit": "Create Account & Join",
+    "no_token": "No invitation token provided.",
+    "invalid_or_expired": "This invitation is invalid or has expired.",
+    "name_required": "Name is required",
+    "password_required": "Password is required",
+    "password_min": "Password must be at least 8 characters",
+    "password_confirm_required": "Please confirm your password",
+    "passwords_mismatch": "Passwords do not match"
+  }
 }

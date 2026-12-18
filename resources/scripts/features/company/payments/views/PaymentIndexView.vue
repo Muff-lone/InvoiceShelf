@@ -1,6 +1,16 @@
 <template>
   <BasePage class="payments">
     <BasePageHeader :help="$t('page_help.payments')" :title="$t('payments.title')">
+      <template #title-suffix>
+        <BaseViewSwitcher
+          :model-value="viewMode"
+          primary-value="payments"
+          :label="$t('payments.title')"
+          :options="paymentViews"
+          @update:model-value="setViewMode"
+        />
+      </template>
+
       <BaseBreadcrumb>
         <BaseBreadcrumbItem :title="$t('general.home')" to="dashboard" />
         <BaseBreadcrumbItem
@@ -12,7 +22,7 @@
 
       <template #actions>
         <BaseButton
-          v-show="paymentStore.paymentTotalCount"
+          v-show="viewMode === 'payments' && paymentStore.paymentTotalCount"
           variant="primary-outline"
           :aria-expanded="showFilters"
           @click="toggleFilter"
@@ -42,8 +52,14 @@
       </template>
     </BasePageHeader>
 
-    <!-- Filters -->
-    <BaseFilterWrapper :show="showFilters" @clear="clearFilter">
+    <BankStatementMatchingPanel
+      v-if="viewMode === 'matching'"
+      @matched="refreshTable"
+    />
+
+    <template v-else>
+      <!-- Filters -->
+      <BaseFilterWrapper :show="showFilters" @clear="clearFilter">
       <BaseInputGroup :label="$t('payments.customer')">
         <BaseCustomerSelectInput
           v-model="filters.customer_id"
@@ -192,7 +208,7 @@
         <template #cell-amount="{ row }">
           <BaseFormatMoney
             :amount="row.data.amount"
-            :currency="row.data.customer.currency"
+            :currency="row.data.currency ?? row.data.customer?.currency"
           />
         </template>
 
@@ -208,6 +224,7 @@
         </template>
       </BaseTable>
     </div>
+    </template>
   </BasePage>
 </template>
 
@@ -215,9 +232,12 @@
 import type { ColumnDef } from '@/scripts/components/table/DataTable.vue'
 import { computed, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { debouncedWatch } from '@vueuse/core'
 import { usePaymentStore } from '../store'
 import PaymentDropdown from '../components/PaymentDropdown.vue'
+import BankStatementMatchingPanel from '../components/BankStatementMatchingPanel.vue'
+import BaseViewSwitcher, { type ViewSwitcherOption } from '@/scripts/components/base/BaseViewSwitcher.vue'
 import { useUserStore } from '../../../../stores/user.store'
 import { useDialogStore } from '../../../../stores/dialog.store'
 import type { Payment, PaymentMethod } from '../../../../types/domain/payment'
@@ -250,6 +270,25 @@ const paymentStore = usePaymentStore()
 const userStore = useUserStore()
 const dialogStore = useDialogStore()
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+
+const viewMode = ref<'payments' | 'matching'>(
+  route.query.view === 'matching' ? 'matching' : 'payments',
+)
+
+const paymentViews = computed<ViewSwitcherOption[]>(() => [
+  { value: 'payments', label: t('payments.recorded_payments'), icon: 'BanknotesIcon' },
+  { value: 'matching', label: t('payments.bank_matching'), icon: 'ArrowPathIcon' },
+])
+
+function setViewMode(mode: string): void {
+  if (mode !== 'payments' && mode !== 'matching') return
+  viewMode.value = mode
+  void router.replace({
+    query: mode === 'matching' ? { view: 'matching' } : {},
+  })
+}
 
 const tableRef = ref<{ refresh: () => void } | null>(null)
 const showFilters = ref<boolean>(false)

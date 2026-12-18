@@ -129,8 +129,9 @@ class RecurringInvoiceRequest extends FormRequest
         // looked up by bare id, so one belonging to another company answers
         // here just the same.
         $contact = Customer::find($this->customer_id);
+        $targetCurrency = $this->currency_id ?: $contact?->currency_id;
 
-        if ($contact && $homeCurrency && (string) $contact->currency_id !== $homeCurrency) {
+        if ($targetCurrency && $homeCurrency && (string) $targetCurrency !== (string) $homeCurrency) {
             $rules['exchange_rate'] = [
                 'required',
             ];
@@ -167,9 +168,9 @@ class RecurringInvoiceRequest extends FormRequest
         $company = $this->header('company');
 
         $companyCurrency = CompanySetting::getSetting('currency', $company);
-        $submittedCurrency = $this->currency_id;
-        $rate = $companyCurrency != $submittedCurrency ? $this->exchange_rate : 1;
-        $contactCurrency = Customer::find($this->customer_id)->currency_id;
+        $contactCurrency = Customer::find($this->customer_id)?->currency_id;
+        $resolvedCurrency = ! empty($this->currency_id) ? (int) $this->currency_id : $contactCurrency;
+        $rate = (string) $companyCurrency !== (string) $resolvedCurrency ? $this->exchange_rate : 1;
 
         $nextRun = RecurringInvoice::getNextInvoiceDate($this->frequency, $this->starts_at, CompanySetting::timeZone($company));
 
@@ -202,7 +203,7 @@ class RecurringInvoiceRequest extends FormRequest
                 'base_sub_total' => MoneyConversion::toBaseMinor($totals['sub_total'], $rate),
                 'base_total' => MoneyConversion::toBaseMinor($totals['total'], $rate),
                 'base_tax' => MoneyConversion::toBaseMinor($totals['tax'], $rate),
-                'currency_id' => $contactCurrency,
+                'currency_id' => $resolvedCurrency,
             ])
             ->toArray();
     }

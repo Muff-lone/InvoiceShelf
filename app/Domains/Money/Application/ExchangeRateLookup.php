@@ -3,6 +3,7 @@
 namespace App\Domains\Money\Application;
 
 use App\Domains\Accounts\Models\CompanySetting;
+use App\Domains\Money\ExchangeRates\CnbDriver;
 use App\Domains\Money\ExchangeRates\ExchangeRateException;
 use App\Domains\Money\Models\Currency;
 use App\Domains\Money\Models\ExchangeRateLog;
@@ -30,14 +31,27 @@ class ExchangeRateLookup
      *
      * @return array<int, mixed>|null
      */
-    public function quote(Currency $currency, int|string $companyId): ?array
+    public function quote(Currency $currency, int|string $companyId, ?string $date = null): ?array
     {
         $baseCurrency = $this->companyCurrency($companyId);
 
-        $live = $this->liveRate($currency, $baseCurrency);
+        $live = $this->liveRate($currency, $baseCurrency, $date);
 
         if ($live !== null) {
             return $live;
+        }
+
+        // Automatic zero-config ČNB fallback when the company or document is in CZK.
+        // Skipped during unit/feature tests unless an active CnbDriver provider row
+        // exists so offline tests without Http::fake() never leak external requests.
+        if (! app()->runningUnitTests() && ($baseCurrency->code === 'CZK' || $currency->code === 'CZK')) {
+            try {
+                $cnb = new CnbDriver('cnb', array_filter(['date' => $date]));
+
+                return $cnb->getExchangeRate($currency->code, $baseCurrency->code);
+            } catch (ExchangeRateException) {
+                // Fall back to logged rate below
+            }
         }
 
         // Note the column naming: base_currency_id carries the document
@@ -53,9 +67,9 @@ class ExchangeRateLookup
     /**
      * The quote's first rate as a number, for callers that need one.
      */
-    public function rate(Currency $currency, int|string $companyId): ?float
+    public function rate(Currency $currency, int|string $companyId, ?string $date = null): ?float
     {
-        $quote = $this->quote($currency, $companyId);
+        $quote = $this->quote($currency, $companyId, $date);
         $rate = $quote === null ? null : reset($quote);
 
         return is_numeric($rate) ? (float) $rate : null;
@@ -71,7 +85,7 @@ class ExchangeRateLookup
     /**
      * @return array<int, mixed>|null
      */
-    private function liveRate(Currency $currency, Currency $baseCurrency): ?array
+    private function liveRate(Currency $currency, Currency $baseCurrency, ?string $date = null): ?array
     {
         $provider = ExchangeRateProvider::whereJsonContains('currencies', $currency->code)
             ->where('active', true)
@@ -81,11 +95,16 @@ class ExchangeRateLookup
             return null;
         }
 
+        $config = $provider->driver_config ?? [];
+        if ($date !== null && $date !== '') {
+            $config['date'] = $date;
+        }
+
         try {
             return $this->exchangeRateProviderService->getExchangeRate(
                 $provider->driver,
-                $provider->key,
-                $provider->driver_config ?? [],
+                (string) ($provider->key ?? ''),
+                $config,
                 $currency->code,
                 $baseCurrency->code,
             );

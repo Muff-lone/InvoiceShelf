@@ -28,6 +28,7 @@ class CompanyRequest extends FormRequest
         'vat_id',
         'tax_id',
         'vat_payer',
+        'vat_regime',
         'registry_info',
         'bank_name',
         'bank_account_holder',
@@ -75,6 +76,11 @@ class CompanyRequest extends FormRequest
                 'nullable',
                 'boolean',
             ],
+            'vat_regime' => [
+                'nullable',
+                'string',
+                Rule::in(['vat_payer', 'non_vat_payer', 'identified_person']),
+            ],
             'registry_info' => [
                 'nullable',
                 'string',
@@ -87,6 +93,22 @@ class CompanyRequest extends FormRequest
             'bank_account_prefix' => ['nullable'],
             'bank_account_number' => ['nullable'],
             'bank_code' => ['nullable'],
+            'bank_accounts' => ['nullable', 'array'],
+            'bank_accounts.*.id' => ['nullable', 'integer'],
+            'bank_accounts.*.currency_id' => ['nullable', 'integer'],
+            'bank_accounts.*.label' => ['nullable', 'string', 'max:100'],
+            'bank_accounts.*.bank_name' => ['nullable', 'string', 'max:255'],
+            'bank_accounts.*.account_holder' => ['nullable', 'string', 'max:255'],
+            'bank_accounts.*.account_prefix' => ['nullable', 'string', 'max:20'],
+            'bank_accounts.*.account_number' => ['nullable', 'string', 'max:50'],
+            'bank_accounts.*.bank_code' => ['nullable', 'string', 'max:20'],
+            'bank_accounts.*.iban' => ['nullable', 'string', 'max:64'],
+            'bank_accounts.*.bic' => ['nullable', 'string', 'max:32'],
+            'bank_accounts.*.qr_mode' => ['nullable', 'string', Rule::in(['auto', 'spayd', 'epc', 'none'])],
+            'bank_accounts.*.is_default' => ['nullable', 'boolean'],
+            'bank_accounts.*.is_active' => ['nullable', 'boolean'],
+            'bank_accounts.*.fio_api_token' => ['nullable', 'string', 'max:255'],
+            'bank_accounts.*.clear_fio_token' => ['nullable', 'boolean'],
             'address.country_id' => [
                 'required',
             ],
@@ -128,6 +150,12 @@ class CompanyRequest extends FormRequest
             $payload['tax_id'] = $payload['ico'];
         } elseif (array_key_exists('tax_id', $payload) && ! array_key_exists('ico', $payload)) {
             $payload['ico'] = $payload['tax_id'];
+        }
+
+        if (! empty($payload['vat_regime'])) {
+            $payload['vat_payer'] = $payload['vat_regime'] === 'vat_payer';
+        } elseif (array_key_exists('vat_payer', $payload)) {
+            $payload['vat_regime'] = $payload['vat_payer'] ? 'vat_payer' : 'non_vat_payer';
         }
 
         return array_merge(

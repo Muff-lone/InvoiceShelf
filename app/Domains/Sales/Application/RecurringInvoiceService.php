@@ -2,6 +2,7 @@
 
 namespace App\Domains\Sales\Application;
 
+use App\Domains\Accounts\Application\CompanyBankAccountService;
 use App\Domains\Accounts\Models\Company;
 use App\Domains\Accounts\Models\CompanySetting;
 use App\Domains\Contacts\Models\Customer;
@@ -299,8 +300,19 @@ class RecurringInvoiceService
         $newInvoice['discount_per_item'] = $recurringInvoice->discount_per_item;
         $newInvoice['tax'] = $recurringInvoice->tax;
         $newInvoice['total'] = $recurringInvoice->total;
+        $resolvedCurrencyId = $recurringInvoice->currency_id ?: $customer->currency_id;
+        $bankAccount = app(CompanyBankAccountService::class)->resolveForInvoice(
+            $recurringInvoice->company_id,
+            $recurringInvoice->company_bank_account_id ? (int) $recurringInvoice->company_bank_account_id : null,
+            $resolvedCurrencyId ? (int) $resolvedCurrencyId : null,
+        );
+
         $newInvoice['customer_id'] = $recurringInvoice->customer_id;
-        $newInvoice['currency_id'] = $customer->currency_id;
+        $newInvoice['currency_id'] = $resolvedCurrencyId;
+        $newInvoice['company_bank_account_id'] = $bankAccount?->id ?? $recurringInvoice->company_bank_account_id;
+        $newInvoice['bank_account_snapshot'] = $bankAccount?->toSnapshot();
+        $newInvoice['payment_method'] = $recurringInvoice->payment_method ?: 'bank_transfer';
+        $newInvoice['vat_regime'] = $recurringInvoice->vat_regime;
         $newInvoice['template_name'] = $recurringInvoice->template_name;
         $newInvoice['due_amount'] = $recurringInvoice->total;
         $newInvoice['recurring_invoice_id'] = $recurringInvoice->id;

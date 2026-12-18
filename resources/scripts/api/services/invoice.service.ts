@@ -17,6 +17,8 @@ import type {
 export interface InvoiceListParams extends ListParams, DateRangeParams {
   status?: string
   customer_id?: number
+  variable_symbol?: string
+  currency_id?: number
 }
 
 export interface InvoiceListMeta {

@@ -106,6 +106,7 @@ test('an invoice payload keeps the input, recomputes the sums and pins what the 
         'tax_per_item' => 'YES',
         'discount_per_item' => 'YES',
         'base_total' => 1,
+        'bank_account_snapshot' => ['iban' => 'FORGED'],
     ]);
 
     $payload = documentRequest(InvoicesRequest::class, $input, $this->companyId, $this->user)->getInvoicePayload();
@@ -130,6 +131,8 @@ test('an invoice payload keeps the input, recomputes the sums and pins what the 
         'status' => Invoice::STATUS_DRAFT,
         'paid_status' => Invoice::STATUS_UNPAID,
         'company_id' => (string) $this->companyId,
+        'company_bank_account_id' => null,
+        'bank_account_snapshot' => null,
         'tax_per_item' => 'NO',
         'discount_per_item' => 'NO',
         'sub_total' => 120000,
@@ -172,16 +175,19 @@ test('a foreign invoice takes the submitted rate and is denominated in the custo
         ->and($payload['base_due_amount'])->toBe(157740);
 });
 
-test('the rate follows the submitted currency, the stored currency follows the customer', function () {
-    // The SPA always sends the customer's currency. When it does not, the
-    // rate decision reads the submitted one and the stored currency still
-    // comes from the customer.
-    $input = invoiceInput(['customer_id' => $this->abroad->id, 'currency_id' => $this->usd, 'exchange_rate' => 1.1]);
+test('an explicit invoice currency overrides the customer currency and omitting it falls back to the customer', function () {
+    $explicit = invoiceInput(['customer_id' => $this->abroad->id, 'currency_id' => $this->usd, 'exchange_rate' => 1.1]);
+    $explicitPayload = documentRequest(InvoicesRequest::class, $explicit, $this->companyId, $this->user)->getInvoicePayload();
 
-    $payload = documentRequest(InvoicesRequest::class, $input, $this->companyId, $this->user)->getInvoicePayload();
+    expect($explicitPayload['exchange_rate'])->toBe(1)
+        ->and($explicitPayload['currency_id'])->toBe($this->usd);
 
-    expect($payload['exchange_rate'])->toBe(1)
-        ->and($payload['currency_id'])->toBe($this->eur);
+    $fallback = invoiceInput(['customer_id' => $this->abroad->id, 'exchange_rate' => 1.1]);
+    unset($fallback['currency_id']);
+    $fallbackPayload = documentRequest(InvoicesRequest::class, $fallback, $this->companyId, $this->user)->getInvoicePayload();
+
+    expect($fallbackPayload['exchange_rate'])->toBe(1.1)
+        ->and($fallbackPayload['currency_id'])->toBe($this->eur);
 });
 
 test('per line taxes and discounts follow the company settings', function () {

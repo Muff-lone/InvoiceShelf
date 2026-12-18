@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import useVuelidate from '@vuelidate/core'
-import { required, helpers } from '@vuelidate/validators'
+import { required, requiredIf, helpers } from '@vuelidate/validators'
 import { useModalStore } from '@/scripts/stores/modal.store'
 import { useNotificationStore } from '@/scripts/stores/notification.store'
 import { exchangeRateService } from '@/scripts/api/services/exchange-rate.service'
@@ -85,12 +85,14 @@ function fieldOptions(field: DriverConfigField) {
   }))
 }
 
+const requiresApiKey = computed<boolean>(() => currentExchangeRate.value.driver !== 'cnb')
+
 const rules = computed(() => ({
   driver: {
     required: helpers.withMessage(t('validation.required'), required),
   },
   key: {
-    required: helpers.withMessage(t('validation.required'), required),
+    required: helpers.withMessage(t('validation.required'), requiredIf(requiresApiKey)),
   },
   currencies: {
     required: helpers.withMessage(t('validation.required'), required),
@@ -131,6 +133,9 @@ function resetCurrency(): void {
   currentExchangeRate.value.currencies = []
   supportedCurrencies.value = []
   resetDriverConfig()
+  if (!requiresApiKey.value) {
+    void fetchCurrencies()
+  }
 }
 
 // Rebuild driver_config from the selected driver's field defaults whenever the
@@ -187,9 +192,15 @@ async function fetchInitialData(): Promise<void> {
         }
         driverConfig.value = merged
       }
+      if (!requiresApiKey.value) {
+        await fetchCurrencies()
+      }
     } else {
       currentExchangeRate.value.driver = drivers.value[0]?.value ?? ''
       resetDriverConfig()
+      if (!requiresApiKey.value) {
+        await fetchCurrencies()
+      }
     }
   } finally {
     isFetchingInitialData.value = false
@@ -198,7 +209,7 @@ async function fetchInitialData(): Promise<void> {
 
 async function fetchCurrencies(): Promise<void> {
   const { driver, key } = currentExchangeRate.value
-  if (!driver || !key) return
+  if (!driver || (requiresApiKey.value && !key)) return
 
   // If any visible config field is empty, hold off — the driver likely needs it
   // to talk to its API.
@@ -211,7 +222,7 @@ async function fetchCurrencies(): Promise<void> {
     const config = buildDriverConfigPayload()
     const res = await exchangeRateService.getSupportedCurrencies({
       driver,
-      key,
+      key: key ?? '',
       driver_config: Object.keys(config).length ? config : undefined,
     })
     supportedCurrencies.value = res.supportedCurrencies ?? []
@@ -350,6 +361,7 @@ function closeExchangeRateModal(): void {
           </BaseInputGroup>
 
           <BaseInputGroup
+            v-if="requiresApiKey"
             :label="$t('settings.exchange_rate.key')"
             required
             :content-loading="isFetchingInitialData"

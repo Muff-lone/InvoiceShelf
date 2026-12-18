@@ -197,6 +197,13 @@ class CreditNoteService
             'currency_id',
             'sales_tax_type',
             'sales_tax_address_type',
+            'payment_method',
+            'constant_symbol',
+            'specific_symbol',
+            'company_bank_account_id',
+            'bank_account_snapshot',
+            'vat_regime',
+            'vat_clause_text',
         ]);
 
         // exchange_rate is a float multiplier, not a currency amount. The base_*

@@ -5,6 +5,7 @@ namespace App\Domains\Money;
 use App\Adapters\Money\EloquentExchangeRateBackfill;
 use App\Domains\Money\Console\SyncCurrencies;
 use App\Domains\Money\Contracts\ExchangeRateBackfill;
+use App\Domains\Money\ExchangeRates\CnbDriver;
 use App\Domains\Money\ExchangeRates\CurrencyConverterDriver;
 use App\Domains\Money\ExchangeRates\CurrencyFreakDriver;
 use App\Domains\Money\ExchangeRates\CurrencyLayerDriver;
@@ -37,6 +38,12 @@ class MoneyServiceProvider extends ServiceProvider
 
     protected function registerExchangeRateDrivers(): void
     {
+        Registry::registerExchangeRateDriver('cnb', [
+            'class' => CnbDriver::class,
+            'label' => 'settings.exchange_rate.cnb',
+            'website' => 'https://www.cnb.cz',
+        ]);
+
         Registry::registerExchangeRateDriver('currency_converter', [
             'class' => CurrencyConverterDriver::class,
             'label' => 'settings.exchange_rate.currency_converter',

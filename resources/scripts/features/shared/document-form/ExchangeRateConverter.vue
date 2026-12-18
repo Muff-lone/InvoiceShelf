@@ -16,7 +16,7 @@
   >
     <template #labelRight>
       <button
-        v-if="hasActiveProvider && isEdit"
+        v-if="hasActiveProvider || isCurrencyDifferent"
         type="button"
         class="p-1 -m-1 rounded-md text-primary-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed"
         :aria-label="$t('settings.exchange_rate.fetch_latest')"
@@ -108,15 +108,22 @@ const selectedCurrency = computed<Currency | null>(() => {
 })
 
 const isCurrencyDifferent = computed<boolean>(() => {
-  return companyCurrency.value?.id !== props.customerCurrency
+  return Boolean(props.customerCurrency && companyCurrency.value?.id !== props.customerCurrency)
+})
+
+const rateDate = computed<string | undefined>(() => {
+  const raw = formData.value as Record<string, unknown>
+  const candidate = (raw.taxable_supply_date || raw.invoice_date || raw.payment_date) as
+    | string
+    | undefined
+  return candidate ? String(candidate).slice(0, 10) : undefined
 })
 
 watch(
-  () => (formData.value as Record<string, unknown>).customer,
-  (v) => {
-    setCustomerCurrency(v as Record<string, unknown> | null)
+  () => ((formData.value as Record<string, unknown>).customer as { id?: number } | null)?.id,
+  (newId, oldId) => {
+    setCustomerCurrency((formData.value as Record<string, unknown>).customer as Record<string, unknown> | null, oldId)
   },
-  { deep: true },
 )
 
 watch(
@@ -130,7 +137,7 @@ watch(
 watch(
   () => props.customerCurrency,
   (v) => {
-    if (v && props.isEdit) {
+    if (v) {
       checkForActiveProvider()
     }
   },
@@ -150,7 +157,14 @@ function checkForActiveProvider(): void {
   }
 }
 
-function setCustomerCurrency(v: Record<string, unknown> | null): void {
+function setCustomerCurrency(v: Record<string, unknown> | null, previousCustomerId?: number): void {
+  if (props.isEdit) return
+
+  // Preserve prefilled currency (e.g. matching an invoice by VS or switching manually before customer loads)
+  if (!previousCustomerId && formData.value.currency_id) {
+    return
+  }
+
   if (v) {
     const currency = v.currency as Currency | undefined
     if (currency) {
@@ -176,7 +190,7 @@ async function getCurrentExchangeRate(v: number | string | null | undefined): Pr
   if (!v) return
   isFetching.value = true
   try {
-    const res = await exchangeRateService.getRate(Number(v))
+    const res = await exchangeRateService.getRate(Number(v), rateDate.value)
     formData.value.exchange_rate = res.exchangeRate
   } catch {
     // Silently fail

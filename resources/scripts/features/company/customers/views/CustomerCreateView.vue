@@ -19,6 +19,7 @@ import { useCompanyStore } from '../../../../stores/company.store'
 import CustomFieldsSection from '@/scripts/features/shared/custom-fields/CustomFieldsSection.vue'
 import CopyInputField from '@/scripts/features/company/customers/components/CopyInputField.vue'
 import { customerBaseUrl } from '@/scripts/utils/documents'
+import { sortCurrenciesCzechFirst } from '@/scripts/utils/currencies'
 
 const customerStore = useCustomerStore()
 const globalStore = useGlobalStore()
@@ -43,6 +44,8 @@ const isLoadingContent = computed<boolean>(
 const pageTitle = computed<string>(() =>
   isEdit.value ? t('customers.edit_customer') : t('customers.new_customer')
 )
+
+const sortedCurrencies = computed(() => sortCurrenciesCzechFirst(globalStore.currencies))
 
 const rules = computed(() => ({
   currentCustomer: {
@@ -269,7 +272,7 @@ async function submitCustomerData(): Promise<void> {
                 label="name"
                 track-by="name"
                 :content-loading="isFetchingInitialData"
-                :options="globalStore.currencies"
+                :options="sortedCurrencies"
                 searchable
                 :can-deselect="false"
                 :placeholder="$t('customers.select_currency')"

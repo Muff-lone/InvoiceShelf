@@ -125,7 +125,7 @@ class SalesDocumentComposer
 
         $customer = $this->customer($intent['customer_id'] ?? $existing?->customer_id, $companyId);
         $homeCurrency = (int) $settings->get('currency');
-        $currencyId = (int) ($customer?->currency_id ?: $homeCurrency);
+        $currencyId = $this->resolveCurrencyId($intent, $customer, $existing, $homeCurrency);
         $rate = $currencyId === $homeCurrency ? null : $this->exchangeRate($intent, $currencyId, $companyId, $existing);
 
         $taxIncluded = $this->taxIncluded($intent, $settings, $existing);
@@ -230,6 +230,28 @@ class SalesDocumentComposer
         }
 
         return $customer;
+    }
+
+    /**
+     * @param  array<string, mixed>  $intent
+     */
+    private function resolveCurrencyId(array $intent, ?Customer $customer, Invoice|Estimate|null $existing, int $homeCurrency): int
+    {
+        if (! empty($intent['currency_id']) && is_numeric($intent['currency_id'])) {
+            $currency = Currency::find((int) $intent['currency_id']);
+            if ($currency) {
+                return (int) $currency->id;
+            }
+        }
+
+        if (! empty($intent['currency']) && is_string($intent['currency'])) {
+            $currency = Currency::where('code', strtoupper(trim($intent['currency'])))->first();
+            if ($currency) {
+                return (int) $currency->id;
+            }
+        }
+
+        return (int) ($existing?->currency_id ?: $customer?->currency_id ?: $homeCurrency);
     }
 
     /**

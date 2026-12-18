@@ -122,6 +122,72 @@
         />
       </BaseInputGroup>
 
+      <BaseInputGroup
+        :label="$t('invoices.currency')"
+        :content-loading="isLoading"
+      >
+        <BaseMultiselect
+          v-model="invoiceStore.newInvoice.currency_id"
+          :options="currencyOptions"
+          value-prop="id"
+          label="label"
+          track-by="label"
+          searchable
+          :content-loading="isLoading"
+          :can-deselect="false"
+          :can-clear="false"
+          :placeholder="$t('invoices.select_currency')"
+          @update:model-value="onCurrencyChange"
+        />
+      </BaseInputGroup>
+
+      <BaseInputGroup
+        v-if="bankAccountOptions.length"
+        :label="$t('invoices.bank_account')"
+        :content-loading="isLoading"
+        :help-text="bankAccountMismatchHint"
+      >
+        <BaseMultiselect
+          v-model="invoiceStore.newInvoice.company_bank_account_id"
+          :options="bankAccountOptions"
+          value-prop="value"
+          label="label"
+          track-by="label"
+          :content-loading="isLoading"
+          :can-deselect="false"
+          :can-clear="false"
+          :placeholder="$t('invoices.select_bank_account')"
+        />
+      </BaseInputGroup>
+
+      <BaseInputGroup
+        :label="$t('invoices.vat_regime')"
+        :content-loading="isLoading"
+      >
+        <BaseMultiselect
+          v-model="invoiceStore.newInvoice.vat_regime"
+          :options="vatRegimeOptions"
+          value-prop="value"
+          label="label"
+          track-by="label"
+          :content-loading="isLoading"
+          :can-deselect="false"
+          :can-clear="false"
+        />
+      </BaseInputGroup>
+
+      <BaseInputGroup
+        v-if="showVatClause"
+        :label="$t('invoices.vat_clause_text')"
+        :content-loading="isLoading"
+      >
+        <BaseInput
+          v-model="invoiceStore.newInvoice.vat_clause_text"
+          :content-loading="isLoading"
+          type="text"
+        />
+      </BaseInputGroup>
+
       <ExchangeRateConverter
         :store="invoiceStore"
         store-prop="newInvoice"
@@ -144,10 +210,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ExchangeRateConverter } from '../../../shared/document-form'
 import { useInvoiceStore } from '../store'
+import { useCompanyStore } from '@/scripts/stores/company.store'
+import { useGlobalStore } from '@/scripts/stores/global.store'
+import { sortCurrenciesCzechFirst } from '@/scripts/utils/currencies'
 import RecurringFields from './RecurringFields.vue'
 import CustomFieldInput from '@/scripts/features/shared/custom-fields/CustomFieldInput.vue'
 import { useCustomFields } from '@/scripts/features/shared/custom-fields/use-custom-fields'
@@ -174,8 +243,90 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const invoiceStore = useInvoiceStore()
+const companyStore = useCompanyStore()
+const globalStore = useGlobalStore()
 const { t } = useI18n()
 const customFieldScope = 'newInvoice'
+
+onMounted(() => {
+  void globalStore.fetchCurrencies()
+})
+
+const currencyOptions = computed(() =>
+  sortCurrenciesCzechFirst(globalStore.currencies).map((c) => ({
+    id: c.id,
+    label: `${c.code} — ${c.name}`,
+  })),
+)
+
+const activeBankAccounts = computed(() =>
+  (companyStore.selectedCompany?.bank_accounts ?? []).filter(
+    (account) => account.is_active !== false && account.id,
+  ),
+)
+
+const bankAccountOptions = computed(() =>
+  activeBankAccounts.value.map((account) => {
+    const numberPart = account.formatted_national_account || account.iban
+    const parts = [
+      account.label,
+      account.currency_code ? `(${account.currency_code})` : '',
+      numberPart ? `· ${numberPart}` : '',
+    ].filter(Boolean)
+
+    return {
+      value: account.id as number,
+      label: parts.join(' '),
+    }
+  }),
+)
+
+const bankAccountMismatchHint = computed<string | undefined>(() => {
+  const selectedId = invoiceStore.newInvoice.company_bank_account_id
+  const invoiceCurrencyId = invoiceStore.newInvoice.currency_id
+  if (!selectedId || !invoiceCurrencyId) return undefined
+
+  const account = activeBankAccounts.value.find((a) => a.id === selectedId)
+  if (account?.currency_id && account.currency_id !== invoiceCurrencyId) {
+    return t('invoices.bank_account_currency_mismatch')
+  }
+
+  return undefined
+})
+
+const vatRegimeOptions = computed(() => [
+  { value: 'standard_vat', label: t('invoices.vat_regimes.standard_vat') },
+  { value: 'non_vat_payer', label: t('invoices.vat_regimes.non_vat_payer') },
+  {
+    value: 'identified_person_domestic',
+    label: t('invoices.vat_regimes.identified_person_domestic'),
+  },
+  { value: 'eu_b2b_reverse_charge', label: t('invoices.vat_regimes.eu_b2b_reverse_charge') },
+  { value: 'domestic_reverse_charge', label: t('invoices.vat_regimes.domestic_reverse_charge') },
+  { value: 'exempt', label: t('invoices.vat_regimes.exempt') },
+  {
+    value: 'third_country_outside_scope',
+    label: t('invoices.vat_regimes.third_country_outside_scope'),
+  },
+])
+
+const showVatClause = computed<boolean>(() => {
+  const regime = invoiceStore.newInvoice.vat_regime
+  return Boolean(
+    (regime && regime !== 'standard_vat') || invoiceStore.newInvoice.vat_clause_text,
+  )
+})
+
+function onCurrencyChange(value: unknown): void {
+  const currencyId = value ? Number(value) : null
+  if (!currencyId) return
+
+  const currency = globalStore.currencies.find((c) => c.id === currencyId)
+  if (currency) {
+    invoiceStore.newInvoice.selectedCurrency = currency
+  }
+  invoiceStore.selectBankAccountForCurrency(currencyId)
+}
 
 const paymentMethodOptions = computed(() => [
   { value: 'bank_transfer', label: t('invoices.payment_methods.bank_transfer') },

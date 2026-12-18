@@ -295,7 +295,12 @@ watch(isRecurring, (newVal) => {
 watch(
   () => invoiceStore.newInvoice.customer,
   (newVal) => {
-    if (newVal && (newVal as Record<string, unknown>).currency) {
+    if (
+      !isEdit.value
+      && !invoiceStore.newInvoice.currency_id
+      && newVal
+      && (newVal as Record<string, unknown>).currency
+    ) {
       invoiceStore.newInvoice.selectedCurrency = (
         newVal as Record<string, unknown>
       ).currency as Record<string, unknown>
@@ -407,6 +412,9 @@ async function submitForm(): Promise<void> {
         items: cloneDeep(invoiceData.items),
         taxes: cloneDeep(invoiceData.taxes),
         currency_id: invoiceData.currency_id,
+        company_bank_account_id: invoiceData.company_bank_account_id,
+        payment_method: invoiceData.payment_method,
+        vat_regime: invoiceData.vat_regime,
         exchange_rate: invoiceData.exchange_rate,
         customFields: invoiceData.customFields,
 

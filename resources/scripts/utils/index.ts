@@ -29,3 +29,5 @@ export {
 export type { NormalizedApiError } from './error-handling'
 
 export { generateClientId } from './generate-client-id'
+
+export { sortCurrenciesCzechFirst } from './currencies'

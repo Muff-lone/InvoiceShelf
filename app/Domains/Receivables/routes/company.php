@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\Receivables\Http\Controllers\Company\BankTransactionsController;
 use App\Domains\Receivables\Http\Controllers\Company\CreditAllocationsController;
 use App\Domains\Receivables\Http\Controllers\Company\PaymentMethodsController;
 use App\Domains\Receivables\Http\Controllers\Company\PaymentsController;
@@ -15,3 +16,10 @@ Route::apiResources([
     'payments' => PaymentsController::class,
     'payment-methods' => PaymentMethodsController::class,
 ]);
+
+Route::get('bank-transactions', [BankTransactionsController::class, 'index']);
+Route::post('bank-transactions/import', [BankTransactionsController::class, 'import']);
+Route::post('bank-transactions/auto-match', [BankTransactionsController::class, 'autoMatch']);
+Route::post('bank-transactions/sync-fio', [BankTransactionsController::class, 'syncFio']);
+Route::post('bank-transactions/{bank_transaction}/match', [BankTransactionsController::class, 'match']);
+Route::post('bank-transactions/{bank_transaction}/ignore', [BankTransactionsController::class, 'ignore']);

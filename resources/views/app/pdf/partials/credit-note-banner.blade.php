@@ -68,7 +68,7 @@
                      document numbers are escaped individually. --}}
                 <div style="font-size: 10px; line-height: 1.3; color: #595959; padding-top: 4px;">
                     @lang('pdf_partially_credited_via_credit_notes', [
-                        'amount' => format_money_pdf($bannerCredited, $invoice->customer->currency),
+                        'amount' => format_money_pdf($bannerCredited, $invoice->currency ?: $invoice->customer?->currency),
                         'numbers' => e($bannerCreditNumbers),
                     ])
                 </div>

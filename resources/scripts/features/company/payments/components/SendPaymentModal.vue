@@ -43,7 +43,7 @@
               v-model="paymentMailForm.cc"
               type="email"
               :invalid="v$.cc && v$.cc.$error"
-              placeholder="Optional: CC recipient"
+              :placeholder="$t('general.cc_placeholder')"
               @input="v$.cc && v$.cc.$touch()"
             />
           </BaseInputGroup>
@@ -55,7 +55,7 @@
               v-model="paymentMailForm.bcc"
               type="email"
               :invalid="v$.bcc && v$.bcc.$error"
-              placeholder="Optional: BCC recipient"
+              :placeholder="$t('general.bcc_placeholder')"
               @input="v$.bcc && v$.bcc.$touch()"
             />
           </BaseInputGroup>

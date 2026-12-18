@@ -2,6 +2,12 @@
      border-collapse: collapse, and padding does not apply to a table in
      that mode. dompdf applies it anyway, Chromium follows the spec. The hr
      and the totals block below carry their own insets already. --}}
+@php
+    $documentCurrency = $invoice->currency ?: $invoice->customer?->currency;
+    $homeCurrencyId = \App\Domains\Accounts\Models\CompanySetting::getSetting('currency', $invoice->company_id);
+    $homeCurrency = $homeCurrencyId ? \App\Domains\Money\Models\Currency::find($homeCurrencyId) : null;
+    $isForeignCurrency = $documentCurrency && $homeCurrency && (int) $documentCurrency->id !== (int) $homeCurrency->id && (float) ($invoice->exchange_rate ?? 0) > 0;
+@endphp
 <div class="items-table-inset">
 <table width="100%" class="items-table" cellspacing="0" border="0">
     <tr class="item-table-heading-row">
@@ -53,7 +59,7 @@
                 class="pr-20 text-right item-cell"
                 style="vertical-align: top;"
             >
-                {!! format_money_pdf($item->price, $invoice->customer->currency) !!}
+                {!! format_money_pdf($item->price, $documentCurrency) !!}
             </td>
 
             @if($invoice->discount_per_item === 'YES')
@@ -62,7 +68,7 @@
                     style="vertical-align: top;"
                 >
                     @if($item->discount_type === 'fixed')
-                            {!! format_money_pdf($item->discount_val, $invoice->customer->currency) !!}
+                            {!! format_money_pdf($item->discount_val, $documentCurrency) !!}
                         @endif
                         @if($item->discount_type === 'percentage')
                             {{$item->discount}}%
@@ -75,7 +81,7 @@
                     class="pl-10 text-right item-cell"
                     style="vertical-align: top;"
                 >
-                    {!! format_money_pdf($item->tax, $invoice->customer->currency) !!}
+                    {!! format_money_pdf($item->tax, $documentCurrency) !!}
                 </td>
             @endif
 
@@ -83,7 +89,7 @@
                 class="text-right item-cell"
                 style="vertical-align: top;"
             >
-                {!! format_money_pdf($item->total, $invoice->customer->currency) !!}
+                {!! format_money_pdf($item->total, $documentCurrency) !!}
             </td>
         </tr>
         @php
@@ -100,7 +106,7 @@
         <tr>
             <td class="border-0 total-table-attribute-label">@lang('pdf_subtotal')</td>
             <td class="py-2 border-0 item-cell total-table-attribute-value">
-                {!! format_money_pdf($invoice->sub_total, $invoice->customer->currency) !!}
+                {!! format_money_pdf($invoice->sub_total, $documentCurrency) !!}
             </td>
         </tr>
 
@@ -116,12 +122,7 @@
                         @endif
                     </td>
                     <td class="py-2 border-0 item-cell total-table-attribute-value" >
-                        @if($invoice->discount_type === 'fixed')
-                            {!! format_money_pdf($invoice->discount_val, $invoice->customer->currency) !!}
-                        @endif
-                        @if($invoice->discount_type === 'percentage')
-                            {!! format_money_pdf($invoice->discount_val, $invoice->customer->currency) !!}
-                        @endif
+                        {!! format_money_pdf($invoice->discount_val, $documentCurrency) !!}
                     </td>
                 </tr>
             @endif
@@ -133,7 +134,7 @@
                 @lang('pdf_net_total')
             </td>
             <td class="py-2 border-0 item-cell total-table-attribute-value">
-                {!! format_money_pdf($invoice->sub_total - $invoice->discount - $invoice->tax, $invoice->customer->currency) !!}
+                {!! format_money_pdf($invoice->sub_total - ($invoice->discount_val ?? 0) - $invoice->tax, $documentCurrency) !!}
             </td>
         </tr>
         @endif
@@ -143,13 +144,13 @@
                 <tr>
                     <td class="border-0 total-table-attribute-label">
                         @if($tax->calculation_type === 'fixed')
-                            {{$tax->name }} ({!! format_money_pdf($tax->fixed_amount, $invoice->customer->currency) !!})
+                            {{$tax->name }} ({!! format_money_pdf($tax->fixed_amount, $documentCurrency) !!})
                         @else
                             {{$tax->name.' ('.$tax->percent.'%)'}}
                         @endif
                     </td>
                     <td class="py-2 border-0 item-cell total-table-attribute-value">
-                        {!! format_money_pdf($tax->amount, $invoice->customer->currency) !!}
+                        {!! format_money_pdf($tax->amount, $documentCurrency) !!}
                     </td>
                 </tr>
             @endforeach
@@ -158,13 +159,13 @@
                 <tr>
                     <td class="border-0 total-table-attribute-label">
                         @if($tax->calculation_type === 'fixed')
-                            {{$tax->name }} ({!! format_money_pdf($tax->fixed_amount, $invoice->customer->currency) !!})
+                            {{$tax->name }} ({!! format_money_pdf($tax->fixed_amount, $documentCurrency) !!})
                         @else
                             {{$tax->name.' ('.$tax->percent.'%)'}}
                         @endif
                     </td>
                     <td class="py-2 border-0 item-cell total-table-attribute-value">
-                        {!! format_money_pdf($tax->amount, $invoice->customer->currency) !!}
+                        {!! format_money_pdf($tax->amount, $documentCurrency) !!}
                     </td>
                 </tr>
             @endforeach
@@ -182,20 +183,11 @@
                 class="py-8 border-0 total-border-right item-cell total-table-attribute-value"
                 style="color: #5851D8"
             >
-                {!! format_money_pdf($invoice->total, $invoice->customer->currency)!!}
+                {!! format_money_pdf($invoice->total, $documentCurrency)!!}
             </td>
         </tr>
 
         @php
-            // What settled the invoice is split between money and credit, because
-            // paid_status alone cannot tell them apart: a credited invoice reads as
-            // paid without a cent having been received. The credited figure is the
-            // negated sum of the credit notes (they store negative totals), and
-            // whatever the balance dropped by beyond that was actually paid.
-            //
-            // For an invoice with no credit notes this is the old expression: the
-            // credited figure is zero and "paid > 0" holds exactly when paid_status
-            // is PARTIALLY_PAID or PAID.
             $creditedTotal = $invoice->relationLoaded('creditNotes') ? -(int) $invoice->creditNotes->sum('total') : 0;
             $amountPaid = (int) $invoice->total - (int) $invoice->due_amount - $creditedTotal;
         @endphp
@@ -206,7 +198,7 @@
                     @lang('pdf_amount_credited')
                 </td>
                 <td class="py-8 border-0 total-border-right item-cell total-table-attribute-value">
-                    {!! format_money_pdf($creditedTotal, $invoice->customer->currency)!!}
+                    {!! format_money_pdf($creditedTotal, $documentCurrency)!!}
                 </td>
             </tr>
         @endif
@@ -217,7 +209,7 @@
                     @lang('pdf_amount_paid')
                 </td>
                 <td class="py-8 border-0 total-border-right item-cell total-table-attribute-value">
-                    {!! format_money_pdf($amountPaid, $invoice->customer->currency)!!}
+                    {!! format_money_pdf($amountPaid, $documentCurrency)!!}
                 </td>
             </tr>
         @endif
@@ -228,7 +220,29 @@
                     @lang('pdf_amount_due')
                 </td>
                 <td class="py-8 border-0 total-border-right item-cell total-table-attribute-value" style="color: #5851D8">
-                    {!! format_money_pdf($invoice->due_amount, $invoice->customer->currency)!!}
+                    {!! format_money_pdf($invoice->due_amount, $documentCurrency)!!}
+                </td>
+            </tr>
+        @endif
+
+        @if ($isForeignCurrency && abs((int) $invoice->tax) > 0)
+            @php
+                $netBaseMinor = $invoice->tax_included
+                    ? ((int) $invoice->sub_total - (int) ($invoice->discount_val ?? 0) - (int) $invoice->tax)
+                    : ((int) $invoice->sub_total - (int) ($invoice->discount_val ?? 0));
+                $baseNetMinor = \App\Support\MoneyConversion::toBaseMinor($netBaseMinor, (float) $invoice->exchange_rate);
+                $baseTaxMinor = (int) ($invoice->base_tax ?: \App\Support\MoneyConversion::toBaseMinor((int) $invoice->tax, (float) $invoice->exchange_rate));
+            @endphp
+            <tr>
+                <td colspan="2" style="padding-top: 8px; font-size: 10px; color: #595959; text-align: right;">
+                    <div>
+                        @lang('pdf_exchange_rate_label'): 1 {{ $documentCurrency->code }} = {{ rtrim(rtrim(number_format((float) $invoice->exchange_rate, 4, ',', ' '), '0'), ',') }} {{ $homeCurrency->code }}
+                    </div>
+                    <div>
+                        @lang('pdf_tax_base_in_home_currency', ['currency' => $homeCurrency->code]): {!! format_money_pdf($baseNetMinor, $homeCurrency) !!}
+                        &nbsp;|&nbsp;
+                        @lang('pdf_tax_in_home_currency', ['currency' => $homeCurrency->code]): {!! format_money_pdf($baseTaxMinor, $homeCurrency) !!}
+                    </div>
                 </td>
             </tr>
         @endif

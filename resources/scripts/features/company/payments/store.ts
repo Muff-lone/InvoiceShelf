@@ -30,6 +30,10 @@ export interface PaymentFormData {
   allocations: Array<{ invoice_id: number; amount: number }>
   amount: number
   payment_method_id: number | null
+  company_bank_account_id: number | null
+  variable_symbol: string | null
+  constant_symbol: string | null
+  specific_symbol: string | null
   notes: string | null
   currency: Currency | Record<string, unknown> | null
   currency_id: number | null
@@ -51,6 +55,10 @@ function createPaymentStub(): PaymentFormData {
     allocations: [],
     amount: 0,
     payment_method_id: null,
+    company_bank_account_id: null,
+    variable_symbol: null,
+    constant_symbol: null,
+    specific_symbol: null,
     notes: '',
     currency: null,
     currency_id: null,
@@ -306,6 +314,7 @@ export const usePaymentStore = defineStore('payment', {
             nextNumRes.data.nextNumber
           if (companyCurrency) {
             this.currentPayment.currency = companyCurrency
+            this.currentPayment.currency_id = this.currentPayment.currency_id ?? companyCurrency.id
           }
         }
       } catch {

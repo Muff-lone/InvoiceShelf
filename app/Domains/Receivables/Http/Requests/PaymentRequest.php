@@ -39,6 +39,11 @@ class PaymentRequest extends FormRequest
                 'required',
                 Rule::exists('customers', 'id')->where('company_id', $this->header('company')),
             ],
+            'currency_id' => ['nullable', 'integer', 'exists:currencies,id'],
+            'company_bank_account_id' => ['nullable', 'integer'],
+            'variable_symbol' => ['nullable', 'string', 'max:20'],
+            'constant_symbol' => ['nullable', 'string', 'max:10'],
+            'specific_symbol' => ['nullable', 'string', 'max:20'],
             // A rate is only demanded when the payer settles in a currency of
             // their own; it is still checked when volunteered.
             'exchange_rate' => $this->foreignCurrency()
@@ -109,11 +114,12 @@ class PaymentRequest extends FormRequest
     {
         $homeCurrency = CompanySetting::getSetting('currency', $this->header('company'));
         $payer = Customer::find($this->customer_id);
+        $paymentCurrency = $this->input('currency_id') ?: $payer?->currency_id;
 
-        if (! $payer || ! $homeCurrency) {
+        if (! $paymentCurrency || ! $homeCurrency) {
             return false;
         }
 
-        return (string) $payer->currency_id !== $homeCurrency;
+        return (string) $paymentCurrency !== (string) $homeCurrency;
     }
 }

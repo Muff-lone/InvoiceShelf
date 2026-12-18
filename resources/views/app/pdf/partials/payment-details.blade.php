@@ -2,18 +2,28 @@
     $qrService = new \App\Domains\Sales\Support\PaymentQrService();
     $qrPayload = $qrService->generatePayload($invoice);
     $qrImage = $qrPayload ? $qrService->generateQrBase64($qrPayload) : null;
-    $company = $invoice->company;
+    $bank = method_exists($invoice, 'resolvedBankAccount') ? $invoice->resolvedBankAccount() : [];
     $variableSymbol = !empty($invoice->variable_symbol)
         ? $invoice->variable_symbol
         : preg_replace('/[^0-9]/', '', (string) $invoice->invoice_number);
-    $hasPaymentInfo = $company?->bank_name
-        || $company?->bank_iban
-        || $company?->bank_account_number
+    $nationalAccount = $bank['formatted_national'] ?? null;
+    $vatClause = method_exists($invoice, 'resolvedVatClause') ? $invoice->resolvedVatClause() : null;
+    $vatRegime = method_exists($invoice, 'resolvedVatRegime') ? $invoice->resolvedVatRegime() : 'standard_vat';
+    $showSpecialVatClause = !empty($vatClause) && !in_array($vatRegime, ['non_vat_payer', 'identified_person_domestic'], true);
+    $hasPaymentInfo = !empty($bank['bank_name'])
+        || !empty($bank['iban'])
+        || !empty($nationalAccount)
         || !empty($invoice->payment_method)
         || !empty($invoice->variable_symbol)
         || !empty($invoice->constant_symbol)
         || !empty($invoice->specific_symbol);
 @endphp
+
+@if ($showSpecialVatClause)
+<div style="margin-top: 14px; padding-left: 30px; padding-right: 30px; font-size: 11px; font-weight: bold; color: #040405;">
+    {{ $vatClause }}
+</div>
+@endif
 
 @if ($hasPaymentInfo)
 <div style="margin-top: 20px; page-break-inside: avoid; clear: both; overflow: hidden; padding-left: 30px; padding-right: 30px;">
@@ -24,27 +34,27 @@
 
         <div><strong>@lang('pdf_payment_method'):</strong> {{ $invoice->formattedPaymentMethod }}</div>
 
-        @if ($company?->bank_name)
-            <div><strong>Bank:</strong> {{ $company->bank_name }}</div>
+        @if (!empty($bank['bank_name']))
+            <div><strong>@lang('pdf_bank_name'):</strong> {{ $bank['bank_name'] }}</div>
         @endif
 
-        @if ($company?->bank_account_holder)
-            <div><strong>Beneficiary:</strong> {{ $company->bank_account_holder }}</div>
+        @if (!empty($bank['account_holder']))
+            <div><strong>@lang('pdf_account_holder'):</strong> {{ $bank['account_holder'] }}</div>
         @endif
 
-        @if ($company?->bank_iban)
-            <div><strong>IBAN:</strong> {{ $company->bank_iban }}</div>
-        @endif
-
-        @if ($company?->bank_bic)
-            <div><strong>BIC / SWIFT:</strong> {{ $company->bank_bic }}</div>
-        @endif
-
-        @if ($company?->bank_account_number)
+        @if (!empty($nationalAccount))
             <div>
-                <strong>Account No:</strong>
-                {{ $company->bank_account_prefix ? $company->bank_account_prefix . '-' : '' }}{{ $company->bank_account_number }}{{ $company->bank_code ? '/' . $company->bank_code : '' }}
+                <strong>@lang('pdf_bank_account_number'):</strong>
+                {{ $nationalAccount }}
             </div>
+        @endif
+
+        @if (!empty($bank['iban']))
+            <div><strong>IBAN:</strong> {{ $bank['iban'] }}</div>
+        @endif
+
+        @if (!empty($bank['bic']))
+            <div><strong>BIC / SWIFT:</strong> {{ $bank['bic'] }}</div>
         @endif
 
         @if (!empty($variableSymbol))
@@ -62,8 +72,8 @@
 
     @if ($qrImage)
     <div style="float: right; width: 35%; text-align: right;">
-        <img src="{{ $qrImage }}" style="width: 100px; height: 100px; margin-top: 5px;" alt="Payment QR Code">
-        <div style="font-size: 9px; color: #888; margin-top: 3px;">Scan to pay</div>
+        <img src="{{ $qrImage }}" style="width: 110px; height: 110px; margin-top: 5px;" alt="@lang('pdf_qr_payment')">
+        <div style="font-size: 9px; color: #888; margin-top: 3px;">@lang('pdf_qr_payment')</div>
     </div>
     @endif
 

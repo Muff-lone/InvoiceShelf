@@ -20,6 +20,7 @@ import { useGlobalStore } from '../../../../stores/global.store'
 import { useNotificationStore } from '../../../../stores/notification.store'
 import CopyInputField from '@/scripts/features/company/customers/components/CopyInputField.vue'
 import { customerBaseUrl } from '@/scripts/utils/documents'
+import { sortCurrenciesCzechFirst } from '@/scripts/utils/currencies'
 
 // These stores are needed for auto-selecting customer after creation
 import { useEstimateStore } from '@/scripts/features/company/estimates/store'
@@ -45,6 +46,8 @@ const isLoading = ref<boolean>(false)
 const modalActive = computed<boolean>(
   () => modalStore.active && modalStore.componentName === 'CustomerModal'
 )
+
+const sortedCurrencies = computed(() => sortCurrenciesCzechFirst(globalStore.currencies))
 
 const rules = computed(() => ({
   name: {
@@ -245,7 +248,7 @@ function closeCustomerModal(): void {
               >
                 <BaseMultiselect
                   v-model="customerStore.currentCustomer.currency_id"
-                  :options="globalStore.currencies"
+                  :options="sortedCurrencies"
                   value-prop="id"
                   searchable
                   :placeholder="$t('customers.select_currency')"

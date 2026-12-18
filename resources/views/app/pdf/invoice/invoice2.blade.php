@@ -420,7 +420,7 @@
                     <h1>@lang($invoice->isCreditNote() ? 'pdf_credit_note_label' : 'pdf_invoice_label')</h1>
                     <h4>{{ $invoice->invoice_number }}</h4>
                     <h4>{{ $invoice->formattedInvoiceDate }}</h4>
-                    @if ($invoice->company?->isVatPayer() ?? true)
+                    @if (($invoice->company?->isVatPayer() ?? true) || in_array($invoice->resolvedVatRegime(), ['eu_b2b_reverse_charge', 'domestic_reverse_charge', 'third_country_outside_scope'], true))
                         <h4>@lang('pdf_taxable_supply_date'): {{ $invoice->formattedTaxableSupplyDate }}</h4>
                     @endif
                     @include('app.pdf.partials.document-custom-fields-stacked', ['document' => $invoice])

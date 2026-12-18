@@ -1,6 +1,10 @@
 import { client } from '../client'
 import { API } from '../endpoints'
-import type { Company } from '@/scripts/types/domain/company'
+import type {
+  Company,
+  CompanyBankAccount,
+  CompanyVatRegime,
+} from '@/scripts/types/domain/company'
 import type { ApiResponse } from '@/scripts/types/api'
 import type { CompanyMailConfig, MailConfig, TestMailPayload } from '@/scripts/types/mail-config'
 
@@ -10,6 +14,7 @@ export interface UpdateCompanyPayload {
   vat_id?: string | null
   tax_id?: string | null
   vat_payer?: boolean
+  vat_regime?: CompanyVatRegime | null
   registry_info?: string | null
   bank_name?: string | null
   bank_account_holder?: string | null
@@ -18,6 +23,7 @@ export interface UpdateCompanyPayload {
   bank_account_prefix?: string | null
   bank_account_number?: string | null
   bank_code?: string | null
+  bank_accounts?: CompanyBankAccount[]
   phone?: string | null
   address?: {
     address_street_1?: string | null

@@ -148,7 +148,7 @@
           {{ $t('invoices.credited_amount') }}:
           <BaseFormatMoney
             :amount="invoiceData.credited_total"
-            :currency="invoiceData.customer?.currency"
+            :currency="invoiceData.currency ?? invoiceData.customer?.currency"
           />
         </span>
       </div>
@@ -164,7 +164,7 @@
               <span v-else class="font-medium text-heading">{{ $t('payments.payment') }}</span>
               <span v-if="allocation.payment?.formatted_payment_date" class="block mt-0.5 text-xs text-muted">{{ allocation.payment.formatted_payment_date }}</span>
             </div>
-            <BaseFormatMoney :amount="allocation.amount" :currency="invoiceData.customer?.currency" class="font-medium text-heading" />
+            <BaseFormatMoney :amount="allocation.amount" :currency="invoiceData.currency ?? invoiceData.customer?.currency" class="font-medium text-heading" />
           </div>
         </div>
       </BaseCard>
@@ -261,7 +261,7 @@
           </BaseStatusPill>
         </template>
         <template #amount>
-          <BaseFormatMoney :amount="invoice.total" :currency="invoice.customer?.currency" />
+          <BaseFormatMoney :amount="invoice.total" :currency="invoice.currency ?? invoice.customer?.currency" />
         </template>
       </RecordListItem>
     </RecordListPane>

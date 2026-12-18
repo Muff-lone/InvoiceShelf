@@ -3,6 +3,7 @@
 namespace App\Domains\Sales\Models;
 
 use App\Domains\Accounts\Models\Company;
+use App\Domains\Accounts\Models\CompanyBankAccount;
 use App\Domains\Accounts\Models\CompanySetting;
 use App\Domains\Accounts\Models\User;
 use App\Domains\Contacts\Models\Customer;
@@ -17,6 +18,7 @@ use App\Platform\Mail\Models\EmailLog;
 use App\Platform\Pdf\Concerns\GeneratesPdf;
 use App\Platform\Pdf\Rendering\PdfHtmlSanitizer;
 use App\Platform\Pdf\Rendering\PdfTemplateUtils;
+use App\Support\CzechIban;
 use App\Support\MoneyConversion;
 use App\Support\SafeOrderBy;
 use Carbon\Carbon;
@@ -157,6 +159,7 @@ class Invoice extends Model implements HasMedia
             'discount' => 'float',
             'discount_val' => 'integer',
             'exchange_rate' => 'float',
+            'bank_account_snapshot' => 'array',
         ];
     }
 
@@ -253,6 +256,14 @@ class Invoice extends Model implements HasMedia
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    /**
+     * Bank account selected for settling this document, when one was chosen.
+     */
+    public function bankAccount(): BelongsTo
+    {
+        return $this->belongsTo(CompanyBankAccount::class, 'company_bank_account_id');
     }
 
     /**
@@ -589,6 +600,8 @@ class Invoice extends Model implements HasMedia
             'paid_status' => fn ($value) => $query->wherePaidStatus($value),
             'invoice_id' => fn ($value) => $query->whereInvoice($value),
             'invoice_number' => fn ($value) => $query->whereInvoiceNumber($value),
+            'variable_symbol' => fn ($value) => $query->where($this->qualifyColumn('variable_symbol'), 'LIKE', '%'.$value.'%'),
+            'currency_id' => fn ($value) => $query->where($this->qualifyColumn('currency_id'), $value),
         ];
 
         foreach ($clauses as $filter => $clause) {
@@ -777,6 +790,155 @@ class Invoice extends Model implements HasMedia
             '{INVOICE_SPECIFIC_SYMBOL}' => (string) $this->specific_symbol,
             '{INVOICE_PAYMENT_METHOD}' => $this->formattedPaymentMethod,
         ];
+    }
+
+    /**
+     * Immutable bank details for PDF rendering and QR generation, reading the
+     * stored snapshot first so historical documents do not drift when company
+     * bank accounts change later.
+     *
+     * @return array<string, mixed>
+     */
+    public function resolvedBankAccount(): array
+    {
+        if (is_array($this->bank_account_snapshot) && $this->bank_account_snapshot !== []) {
+            $snap = $this->bank_account_snapshot;
+            $snap['iban'] = CzechIban::normalize($snap['iban'] ?? null)
+                ?? CzechIban::fromCzechAccount(
+                    $snap['account_number'] ?? null,
+                    $snap['bank_code'] ?? null,
+                    $snap['account_prefix'] ?? null,
+                );
+            $snap['formatted_national'] = CzechIban::formatNational(
+                $snap['account_number'] ?? null,
+                $snap['bank_code'] ?? null,
+                $snap['account_prefix'] ?? null,
+            );
+
+            return $snap;
+        }
+
+        if ($this->company_bank_account_id && $this->bankAccount) {
+            $snap = $this->bankAccount->toSnapshot();
+            $snap['formatted_national'] = $this->bankAccount->formattedNationalAccount();
+
+            return $snap;
+        }
+
+        $company = $this->company;
+        if ($company && $company->bankAccounts()->exists()) {
+            $currencyId = $this->currency_id ? (int) $this->currency_id : null;
+            $accounts = $company->bankAccounts()->where('is_active', true)->get();
+            $matched = ($currencyId
+                ? ($accounts->first(fn ($a) => (int) $a->currency_id === $currencyId && $a->is_default)
+                    ?? $accounts->first(fn ($a) => (int) $a->currency_id === $currencyId))
+                : null)
+                ?? $accounts->firstWhere('is_default', true)
+                ?? $accounts->first();
+
+            if ($matched) {
+                $snap = $matched->toSnapshot();
+                $snap['formatted_national'] = $matched->formattedNationalAccount();
+
+                return $snap;
+            }
+        }
+
+        return [
+            'id' => null,
+            'label' => null,
+            'bank_name' => $company?->bank_name,
+            'account_holder' => $company?->bank_account_holder,
+            'account_prefix' => $company?->bank_account_prefix,
+            'account_number' => $company?->bank_account_number,
+            'bank_code' => $company?->bank_code,
+            'formatted_national' => CzechIban::formatNational(
+                $company?->bank_account_number,
+                $company?->bank_code,
+                $company?->bank_account_prefix,
+            ),
+            'iban' => CzechIban::normalize($company?->bank_iban)
+                ?? CzechIban::fromCzechAccount(
+                    $company?->bank_account_number,
+                    $company?->bank_code,
+                    $company?->bank_account_prefix,
+                ),
+            'bic' => $company?->bank_bic ? strtoupper(trim($company->bank_bic)) : null,
+            'qr_mode' => 'auto',
+        ];
+    }
+
+    /**
+     * Effective VAT regime for this invoice.
+     */
+    public function resolvedVatRegime(): string
+    {
+        if (! empty($this->vat_regime)) {
+            return $this->vat_regime;
+        }
+
+        $company = $this->company;
+        if (! $company) {
+            return 'standard_vat';
+        }
+
+        $companyRegime = method_exists($company, 'vatRegime')
+            ? $company->vatRegime()
+            : ($company->isVatPayer() ? 'vat_payer' : 'non_vat_payer');
+
+        if ($companyRegime === 'non_vat_payer') {
+            return 'non_vat_payer';
+        }
+
+        if ($companyRegime === 'identified_person') {
+            $customerCountry = strtoupper((string) ($this->customer?->billingAddress?->country?->code ?? ''));
+            $euCountries = [
+                'AT', 'BE', 'BG', 'CY', 'DE', 'DK', 'EE', 'ES', 'FI', 'FR',
+                'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL',
+                'PL', 'PT', 'RO', 'SE', 'SI', 'SK',
+            ];
+
+            if ($customerCountry !== '' && in_array($customerCountry, $euCountries, true) && ! empty($this->customer?->tax_id)) {
+                return 'eu_b2b_reverse_charge';
+            }
+
+            return 'identified_person_domestic';
+        }
+
+        return 'standard_vat';
+    }
+
+    /**
+     * Whether the supplier's VAT ID (DIČ) should be printed on the document.
+     * Under Czech VAT administration guidance, non-VAT payers and identified
+     * persons invoicing domestically in CZ omit their VAT ID.
+     */
+    public function shouldDisplaySupplierVatId(): bool
+    {
+        if (empty($this->company?->vat_id)) {
+            return false;
+        }
+
+        return ! in_array($this->resolvedVatRegime(), ['non_vat_payer', 'identified_person_domestic'], true);
+    }
+
+    /**
+     * Mandatory legislative clause printed on the invoice when applicable.
+     */
+    public function resolvedVatClause(): ?string
+    {
+        if (! empty($this->vat_clause_text)) {
+            return $this->vat_clause_text;
+        }
+
+        return match ($this->resolvedVatRegime()) {
+            'non_vat_payer', 'identified_person_domestic' => __('pdf_not_vat_payer'),
+            'eu_b2b_reverse_charge' => __('pdf_vat_reverse_charge_eu'),
+            'domestic_reverse_charge' => __('pdf_vat_reverse_charge_domestic'),
+            'third_country_outside_scope' => __('pdf_vat_outside_scope'),
+            'exempt' => __('pdf_vat_exempt'),
+            default => null,
+        };
     }
 
     /*

@@ -138,8 +138,25 @@ class PaymentAllocationService
 
         $payment->allocations()->delete();
 
+        $allocatedBaseTotal = 0;
+        $invoiceBaseEquivalent = 0;
+
         foreach ($this->baseAmounts($payment, $allocations) as $allocation) {
             $payment->allocations()->create($allocation);
+            $allocatedBaseTotal += (int) $allocation['base_amount'];
+            $allocatedInvoice = $invoices->get($allocation['invoice_id']);
+            if ($allocatedInvoice) {
+                $invoiceBaseEquivalent += MoneyConversion::toBaseMinor(
+                    (int) $allocation['amount'],
+                    (float) ($allocatedInvoice->exchange_rate ?: 1),
+                );
+            }
+        }
+
+        $fxDiff = $allocatedBaseTotal - $invoiceBaseEquivalent;
+        if ((int) ($payment->exchange_difference_minor ?? 0) !== $fxDiff) {
+            $payment->exchange_difference_minor = $fxDiff;
+            $payment->saveQuietly();
         }
 
         foreach ($invoices as $invoice) {

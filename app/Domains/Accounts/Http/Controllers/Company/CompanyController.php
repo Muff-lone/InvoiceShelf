@@ -2,6 +2,7 @@
 
 namespace App\Domains\Accounts\Http\Controllers\Company;
 
+use App\Domains\Accounts\Application\CompanyBankAccountService;
 use App\Domains\Accounts\Contracts\CompanyAddressWriter;
 use App\Domains\Accounts\Contracts\CompanyLogoManager;
 use App\Domains\Accounts\Http\Requests\CompanyLogoRequest;
@@ -26,6 +27,7 @@ class CompanyController extends Controller
         private readonly CompanyAddressWriter $companyAddressWriter,
         private readonly CompanyLogoManager $companyLogoManager,
         private readonly CustomFieldValueWriter $customFieldValueWriter,
+        private readonly CompanyBankAccountService $companyBankAccountService,
     ) {}
 
     /**
@@ -45,6 +47,12 @@ class CompanyController extends Controller
         $this->authorize('manage company', $company);
 
         $company->update($request->getCompanyPayload());
+
+        if ($request->has('bank_accounts') && is_array($request->input('bank_accounts'))) {
+            $this->companyBankAccountService->syncAccounts($company, $request->validated('bank_accounts') ?? []);
+        } else {
+            $this->companyBankAccountService->syncFromLegacyCompanyColumns($company);
+        }
 
         $address = (array) $request->input('address');
 

@@ -66,7 +66,8 @@ class PaymentComposer
         $customer = $this->customer($intent['customer_id'] ?? $existing?->customer_id ?? ($invoices[0] ?? null)?->customer_id, $companyId);
 
         $homeCurrency = (int) $settings->get('currency');
-        $currencyId = (int) ($customer?->currency_id ?: $homeCurrency);
+        $firstInvoiceCurrency = collect($invoices)->first(fn ($inv) => $inv !== null)?->currency_id;
+        $currencyId = (int) ($intent['currency_id'] ?? $existing?->currency_id ?? $firstInvoiceCurrency ?? $customer?->currency_id ?: $homeCurrency);
         $rate = $currencyId === $homeCurrency ? null : $this->exchangeRate($intent, $currencyId, $companyId, $existing);
 
         $amount = null;
@@ -108,6 +109,10 @@ class PaymentComposer
             'notes' => array_key_exists('notes', $intent) ? $intent['notes'] : $existing?->notes,
             'customFields' => $customFields,
         ];
+
+        if ($currencyId !== (int) $customer->currency_id) {
+            $payload['currency_id'] = $currencyId;
+        }
 
         if ($rate !== null) {
             $payload['exchange_rate'] = $rate;

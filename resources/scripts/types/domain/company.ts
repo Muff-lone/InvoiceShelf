@@ -3,6 +3,34 @@ import type { Address } from './user'
 import type { Role } from './role'
 import type { User } from './user'
 
+export type CompanyVatRegime = 'vat_payer' | 'non_vat_payer' | 'identified_person'
+
+export type BankAccountQrMode = 'auto' | 'spayd' | 'epc' | 'none'
+
+export interface CompanyBankAccount {
+  id?: number | null
+  company_id?: number
+  currency_id: number | null
+  currency_code?: string | null
+  label: string
+  bank_name?: string | null
+  account_holder?: string | null
+  account_prefix?: string | null
+  account_number?: string | null
+  bank_code?: string | null
+  formatted_national_account?: string | null
+  iban?: string | null
+  bic?: string | null
+  qr_mode?: BankAccountQrMode
+  is_default?: boolean
+  is_active?: boolean
+  sort_order?: number
+  has_fio_token?: boolean
+  fio_last_sync_at?: string | null
+  fio_api_token?: string | null
+  clear_fio_token?: boolean
+}
+
 export interface Company {
   id: number
   name: string
@@ -10,6 +38,7 @@ export interface Company {
   vat_id: string | null
   tax_id: string | null
   vat_payer?: boolean
+  vat_regime?: CompanyVatRegime | null
   registry_info?: string | null
   bank_name?: string | null
   bank_account_holder?: string | null
@@ -18,6 +47,7 @@ export interface Company {
   bank_account_prefix?: string | null
   bank_account_number?: string | null
   bank_code?: string | null
+  bank_accounts?: CompanyBankAccount[]
   logo: string | null
   logo_path: string | null
   unique_hash: string

@@ -383,6 +383,13 @@ class InvoiceService implements InvoicePdfDataProvider
             'notes',
             'sales_tax_type',
             'sales_tax_address_type',
+            'payment_method',
+            'constant_symbol',
+            'specific_symbol',
+            'company_bank_account_id',
+            'bank_account_snapshot',
+            'vat_regime',
+            'vat_clause_text',
         ]);
 
         $newInvoice = Invoice::create([
@@ -454,6 +461,13 @@ class InvoiceService implements InvoicePdfDataProvider
             'notes',
             'sales_tax_type',
             'sales_tax_address_type',
+            'payment_method',
+            'constant_symbol',
+            'specific_symbol',
+            'company_bank_account_id',
+            'bank_account_snapshot',
+            'vat_regime',
+            'vat_clause_text',
         ]);
 
         $estimate = Estimate::create([

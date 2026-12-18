@@ -18,6 +18,7 @@ class ExchangeRateDriverFactory
      * @var array<string, class-string<ExchangeRateDriver>>
      */
     protected static array $drivers = [
+        'cnb' => CnbDriver::class,
         'currency_freak' => CurrencyFreakDriver::class,
         'currency_layer' => CurrencyLayerDriver::class,
         'open_exchange_rate' => OpenExchangeRateDriver::class,

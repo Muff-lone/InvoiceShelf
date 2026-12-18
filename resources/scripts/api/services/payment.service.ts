@@ -1,6 +1,11 @@
 import { client } from '../client'
 import { API } from '../endpoints'
-import type { Payment, PaymentMethod, CreatePaymentPayload } from '@/scripts/types/domain/payment'
+import type {
+  BankTransaction,
+  CreatePaymentPayload,
+  Payment,
+  PaymentMethod,
+} from '@/scripts/types/domain/payment'
 import type {
   ApiResponse,
   ListParams,
@@ -12,6 +17,31 @@ export interface PaymentListParams extends ListParams {
   customer_id?: number
   from_date?: string
   to_date?: string
+  variable_symbol?: string
+}
+
+export interface BankTransactionListParams extends ListParams {
+  match_status?: 'pending' | 'matched' | 'ignored' | 'all'
+  company_bank_account_id?: number | string
+  search?: string
+  direction?: 'credit' | 'debit' | 'all'
+}
+
+export interface BankTransactionListMeta {
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+  counts: {
+    pending: number
+    matched: number
+    ignored: number
+  }
+}
+
+export interface BankTransactionListResponse {
+  data: BankTransaction[]
+  meta: BankTransactionListMeta
 }
 
 export interface PaymentListMeta {
@@ -103,6 +133,46 @@ export const paymentService = {
 
   async deleteMethod(id: number): Promise<{ success: boolean }> {
     const { data } = await client.delete(`${API.PAYMENT_METHODS}/${id}`)
+    return data
+  },
+
+  // Bank Transactions & Matching
+  async listBankTransactions(params?: BankTransactionListParams): Promise<BankTransactionListResponse> {
+    const { data } = await client.get(API.BANK_TRANSACTIONS, { params })
+    return data
+  },
+
+  async importBankStatement(
+    payload: FormData,
+  ): Promise<{ success: boolean; parsed: number; imported: number; matched: number; skipped: number }> {
+    const { data } = await client.post(`${API.BANK_TRANSACTIONS}/import`, payload)
+    return data
+  },
+
+  async autoMatchBankTransactions(): Promise<{ success: boolean; matched: number }> {
+    const { data } = await client.post(`${API.BANK_TRANSACTIONS}/auto-match`)
+    return data
+  },
+
+  async syncFioBankTransactions(payload: {
+    company_bank_account_id: number
+    from_date?: string
+    to_date?: string
+  }): Promise<{ success: boolean; parsed?: number; imported: number; matched: number; skipped: number }> {
+    const { data } = await client.post(`${API.BANK_TRANSACTIONS}/sync-fio`, payload)
+    return data
+  },
+
+  async matchBankTransaction(
+    id: number,
+    payload: { allocations: Array<{ invoice_id: number; amount?: number }>; exchange_rate?: number },
+  ): Promise<ApiResponse<Payment>> {
+    const { data } = await client.post(`${API.BANK_TRANSACTIONS}/${id}/match`, payload)
+    return data
+  },
+
+  async ignoreBankTransaction(id: number): Promise<ApiResponse<BankTransaction>> {
+    const { data } = await client.post(`${API.BANK_TRANSACTIONS}/${id}/ignore`)
     return data
   },
 }
