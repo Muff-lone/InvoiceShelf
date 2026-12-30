@@ -12,6 +12,7 @@ use App\Domains\Accounts\Models\ImpersonationLog;
 use App\Domains\Accounts\Models\RolePreset;
 use App\Domains\Accounts\Models\User;
 use App\Domains\Accounts\Models\UserSetting;
+use App\Domains\Accounts\Models\WebAuthnCredential;
 use App\Domains\Catalog\Models\Item;
 use App\Domains\Catalog\Models\Unit;
 use App\Domains\Contacts\Models\Address;
@@ -135,6 +136,7 @@ final class ModelIdentityMap
             'unit' => Unit::class,
             'user' => User::class,
             'user_setting' => UserSetting::class,
+            'webauthn_credential' => WebAuthnCredential::class,
             'bouncer_ability' => Ability::class,
             'bouncer_role' => Role::class,
         ];

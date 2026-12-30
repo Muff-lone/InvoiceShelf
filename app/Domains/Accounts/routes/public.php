@@ -11,6 +11,9 @@ Route::prefix('auth')->group(function (): void {
     // argument prefixes the counter: without it this shares a key with the
     // API group's own limiter and both would count the same request.
     Route::post('login', [AuthController::class, 'login'])->middleware('throttle:10,1,login');
+    Route::post('mfa/verify', [AuthController::class, 'verifyMfa'])->middleware('throttle:10,1,mfa-verify');
+    Route::post('mfa/passkey/options', [AuthController::class, 'passkeyOptions'])->middleware('throttle:20,1,mfa-passkey');
+    Route::post('mfa/passkey/login', [AuthController::class, 'passkeyLogin'])->middleware('throttle:10,1,mfa-passkey-login');
     Route::post('logout', [AuthController::class, 'logout'])->middleware(['auth:sanctum']); // needs the token it revokes
     Route::post('password/email', [ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:10,2');
     Route::post('/reset/password', [ResetPasswordController::class, 'reset']); // the mailed token travels in the body

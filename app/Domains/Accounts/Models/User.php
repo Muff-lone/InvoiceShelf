@@ -67,7 +67,22 @@ class User extends Authenticatable implements HasMedia
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_last_used_timestep' => 'integer',
+        ];
+    }
 
     /**
      * @var array
@@ -130,6 +145,31 @@ class User extends Authenticatable implements HasMedia
     public function settings(): HasMany
     {
         return $this->hasMany(UserSetting::class, 'user_id');
+    }
+
+    /**
+     * Registered Passkey / WebAuthn credentials belonging to this account.
+     */
+    public function webauthnCredentials(): HasMany
+    {
+        return $this->hasMany(WebAuthnCredential::class, 'user_id');
+    }
+
+    public function hasTotpEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && ! empty($this->two_factor_secret);
+    }
+
+    public function hasPasskeys(): bool
+    {
+        return $this->relationLoaded('webauthnCredentials')
+            ? $this->webauthnCredentials->isNotEmpty()
+            : $this->webauthnCredentials()->exists();
+    }
+
+    public function hasMfaEnabled(): bool
+    {
+        return $this->hasTotpEnabled() || $this->hasPasskeys();
     }
 
     /**

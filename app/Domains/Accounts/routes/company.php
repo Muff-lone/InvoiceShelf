@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Accounts\Http\Controllers\Auth\AuthController;
+use App\Domains\Accounts\Http\Controllers\Auth\MfaController;
 use App\Domains\Accounts\Http\Controllers\Auth\TokenController;
 use App\Domains\Accounts\Http\Controllers\Company\AbilitiesController;
 use App\Domains\Accounts\Http\Controllers\Company\CompanyController;
@@ -19,6 +20,18 @@ Route::get('auth/check', [AuthController::class, 'check']); // is the caller's t
 // The caller's own devices: list them, and cut a lost one off.
 Route::get('auth/tokens', [TokenController::class, 'index']);
 Route::delete('auth/tokens/{id}', [TokenController::class, 'destroy']);
+
+// Multi-factor authentication (TOTP, recovery codes, passkeys / WebAuthn).
+Route::prefix('auth/mfa')->group(function (): void {
+    Route::get('status', [MfaController::class, 'status']);
+    Route::post('totp/setup', [MfaController::class, 'setupTotp']);
+    Route::post('totp/confirm', [MfaController::class, 'confirmTotp']);
+    Route::post('totp/disable', [MfaController::class, 'disableTotp']);
+    Route::post('recovery-codes/regenerate', [MfaController::class, 'regenerateRecoveryCodes']);
+    Route::post('passkeys/options', [MfaController::class, 'passkeyOptions']);
+    Route::post('passkeys', [MfaController::class, 'storePasskey']);
+    Route::delete('passkeys/{id}', [MfaController::class, 'destroyPasskey']);
+});
 
 Route::apiResource('company-invitations', InvitationController::class)->only(['index', 'store', 'destroy']);
 

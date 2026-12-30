@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { minLength, sameAs, helpers } from '@vuelidate/validators'
 import { useVuelidate } from '@vuelidate/core'
 import { useUserStore } from '../../../../stores/user.store'
+import UserMfaSection from '../components/UserMfaSection.vue'
 
 const userStore = useUserStore()
 const { t } = useI18n()
@@ -93,4 +94,6 @@ async function updatePassword(): Promise<void> {
       </BaseButton>
     </BaseSettingCard>
   </form>
+
+  <UserMfaSection />
 </template>

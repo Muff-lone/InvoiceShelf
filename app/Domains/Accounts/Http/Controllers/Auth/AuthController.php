@@ -3,10 +3,14 @@
 namespace App\Domains\Accounts\Http\Controllers\Auth;
 
 use App\Domains\Accounts\Application\InvitationService;
+use App\Domains\Accounts\Application\MfaService;
 use App\Domains\Accounts\Http\Requests\LoginRequest;
+use App\Domains\Accounts\Http\Requests\MfaPasskeyLoginRequest;
+use App\Domains\Accounts\Http\Requests\MfaVerifyRequest;
 use App\Domains\Accounts\Models\CompanyInvitation;
 use App\Domains\Accounts\Models\User;
 use App\Platform\Http\Controller;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -45,11 +49,71 @@ class AuthController extends Controller
             throw ValidationException::withMessages(['email' => [self::REJECTED]]);
         }
 
-        // Deliberately reached only once the pair has been proven, so nobody
+        if ($staff->hasMfaEnabled()) {
+            return response()->json(
+                app(MfaService::class)->createLoginChallenge($staff, 'token', [
+                    'device_name' => (string) $request->device_name,
+                    'invitation_token' => $request->input('invitation_token'),
+                ])
+            );
+        }
+
+        // Deliberately reached only once authentication has succeeded, so nobody
         // can spend an invitation by guessing at somebody else's password.
-        $this->redeemPendingInvitation($request, $staff);
+        $this->redeemPendingInvitationToken($request->input('invitation_token'), $staff);
 
         $minted = $staff->createToken($request->device_name);
+
+        return response()->json([
+            'type' => 'Bearer',
+            'token' => $minted->plainTextToken,
+        ]);
+    }
+
+    public function verifyMfa(MfaVerifyRequest $request, MfaService $mfa): JsonResponse
+    {
+        $result = $mfa->verifyLoginChallenge(
+            (string) $request->validated('challenge_token'),
+            'token',
+            $request->validated('code'),
+            $request->validated('credential'),
+        );
+
+        $staff = $result['user'];
+        $deviceName = (string) ($result['meta']['device_name'] ?? 'InvoiceShelf client');
+        $this->redeemPendingInvitationToken($result['meta']['invitation_token'] ?? null, $staff);
+
+        $minted = $staff->createToken($deviceName);
+
+        return response()->json([
+            'type' => 'Bearer',
+            'token' => $minted->plainTextToken,
+        ]);
+    }
+
+    public function passkeyOptions(Request $request, MfaService $mfa): JsonResponse
+    {
+        $challengeToken = $request->input('challenge_token');
+
+        return response()->json(
+            $mfa->beginPasskeyAssertion(
+                $request,
+                'token',
+                is_string($challengeToken) && $challengeToken !== '' ? $challengeToken : null,
+            )
+        );
+    }
+
+    public function passkeyLogin(MfaPasskeyLoginRequest $request, MfaService $mfa): JsonResponse
+    {
+        $staff = $mfa->verifyPasswordlessPasskeyLogin(
+            (string) $request->validated('passkey_login_token'),
+            'token',
+            (array) $request->validated('credential'),
+        );
+
+        $deviceName = (string) ($request->validated('device_name') ?: 'Passkey client');
+        $minted = $staff->createToken($deviceName);
 
         return response()->json([
             'type' => 'Bearer',
@@ -106,11 +170,9 @@ class AuthController extends Controller
      * A token that is unknown, already spent or past its expiry is passed
      * over in silence. Sign-in itself is never held up by it.
      */
-    private function redeemPendingInvitation(LoginRequest $request, User $staff): void
+    private function redeemPendingInvitationToken(mixed $offered, User $staff): void
     {
-        $offered = $request->input('invitation_token');
-
-        if (! $offered) {
+        if (! is_string($offered) || $offered === '') {
             return;
         }
 

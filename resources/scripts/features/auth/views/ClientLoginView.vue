@@ -85,7 +85,64 @@
       </button>
     </div>
 
-    <!-- Connected: the ordinary credentials form. -->
+    <!-- Connected: the ordinary credentials form or MFA challenge. -->
+    <form v-else-if="mfaChallenge" id="clientMfaForm" class="space-y-4" @submit.prevent="onSubmitMfaCode">
+      <div>
+        <h2 class="text-base font-medium text-heading">
+          {{ $t('mfa.challenge_title') }}
+        </h2>
+        <p class="mt-1 text-sm text-muted">
+          {{ mfaMode === 'recovery' ? $t('mfa.challenge_recovery_help') : $t('mfa.challenge_totp_help') }}
+        </p>
+      </div>
+
+      <BaseButton
+        v-if="mfaChallenge.methods.passkey && webAuthnSupported"
+        type="button"
+        variant="primary-outline"
+        class="w-full justify-center"
+        :loading="isBusy"
+        @click="onVerifyMfaPasskey"
+      >
+        {{ $t('mfa.use_passkey') }}
+      </BaseButton>
+
+      <BaseInputGroup
+        :label="mfaMode === 'recovery' ? $t('mfa.recovery_or_emergency_label') : $t('mfa.totp_code_label')"
+        required
+      >
+        <BaseInput
+          v-model="mfaCode"
+          :autocomplete="mfaMode === 'recovery' ? 'off' : 'one-time-code'"
+          :inputmode="mfaMode === 'recovery' ? 'text' : 'numeric'"
+          :placeholder="mfaMode === 'recovery' ? 'XXXX-XXXX' : '123456'"
+          name="mfa_code"
+        />
+      </BaseInputGroup>
+
+      <BaseButton :loading="isBusy" :disabled="isBusy || !mfaCode.trim()" type="submit" class="w-full justify-center">
+        {{ $t('mfa.verify_and_login') }}
+      </BaseButton>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-sm">
+        <button
+          type="button"
+          class="text-primary-600 hover:text-body"
+          @click="mfaMode = mfaMode === 'recovery' ? 'totp' : 'recovery'; mfaCode = ''"
+        >
+          {{ mfaMode === 'recovery' ? $t('mfa.switch_to_totp') : $t('mfa.switch_to_recovery') }}
+        </button>
+
+        <button
+          type="button"
+          class="text-muted hover:text-heading"
+          @click="mfaChallenge = null; mfaCode = ''"
+        >
+          {{ $t('mfa.back_to_login') }}
+        </button>
+      </div>
+    </form>
+
     <form v-else id="loginForm" @submit.prevent="onSubmit">
       <ul
         v-if="readyWarnings.length"
@@ -191,6 +248,8 @@ import {
 import { flushClientState } from '@/scripts/utils/local-storage'
 import { useAuthStore } from '@/scripts/stores/auth.store'
 import { useNotificationStore } from '@/scripts/stores/notification.store'
+import { isWebAuthnSupported } from '@/scripts/utils/webauthn'
+import type { MfaChallengeResponse } from '@/scripts/api/services/auth.service'
 
 /**
  * The client's login screen.
@@ -214,6 +273,10 @@ const connectError = ref<string>('')
 const warnings = ref<string[]>([])
 const acknowledged = ref<string>('')
 const isBusy = ref<boolean>(false)
+const mfaChallenge = ref<MfaChallengeResponse | null>(null)
+const mfaMode = ref<'totp' | 'recovery'>('totp')
+const mfaCode = ref<string>('')
+const webAuthnSupported = computed<boolean>(() => isWebAuthnSupported())
 
 const rules = {
   email: {
@@ -372,6 +435,21 @@ async function onChangeServer(): Promise<void> {
   window.location.reload()
 }
 
+function finishLogin(): void {
+  const nextRaw = typeof route.query.next === 'string' ? route.query.next : ''
+  const safeNext =
+    nextRaw.startsWith('/') && !nextRaw.startsWith('//')
+      ? nextRaw
+      : '/admin/dashboard'
+
+  router.push(safeNext)
+
+  notificationStore.showNotification({
+    type: 'success',
+    message: t('general.login_successfully'),
+  })
+}
+
 async function onSubmit(): Promise<void> {
   v$.value.$touch()
 
@@ -382,31 +460,62 @@ async function onSubmit(): Promise<void> {
   isBusy.value = true
 
   try {
-    await authStore.login(authStore.loginData)
+    const result = await authStore.login(authStore.loginData)
 
-    // Honour a ?next= query param if present (set by the 401 response
-    // interceptor so users land back on the page they were trying to
-    // reach). Sanitize to in-app paths only: reject protocol-relative
-    // (`//evil.com`) and absolute URLs so a crafted link can never
-    // open-redirect.
-    const nextRaw = typeof route.query.next === 'string' ? route.query.next : ''
-    const safeNext =
-      nextRaw.startsWith('/') && !nextRaw.startsWith('//')
-        ? nextRaw
-        : '/admin/dashboard'
+    if (result.twoFactorRequired && result.challenge) {
+      mfaChallenge.value = result.challenge
+      mfaMode.value = result.challenge.methods.totp ? 'totp' : 'recovery'
+      mfaCode.value = ''
+      isBusy.value = false
+      return
+    }
 
-    router.push(safeNext)
-
-    notificationStore.showNotification({
-      type: 'success',
-      message: 'Logged in successfully.',
-    })
+    finishLogin()
   } catch (err: unknown) {
-    const { handleApiError } = await import('@/scripts/utils/error-handling')
+    const { handleApiError, getErrorTranslationKey } = await import('@/scripts/utils/error-handling')
     const normalized = handleApiError(err)
+    const key = getErrorTranslationKey(normalized.message)
     notificationStore.showNotification({
       type: 'error',
-      message: normalized.message,
+      message: key ? t(key) : normalized.message,
+    })
+    isBusy.value = false
+  }
+}
+
+async function onSubmitMfaCode(): Promise<void> {
+  if (!mfaChallenge.value || !mfaCode.value.trim()) return
+
+  isBusy.value = true
+  try {
+    await authStore.verifyMfaCode(mfaChallenge.value.challenge_token, mfaCode.value.trim())
+    finishLogin()
+  } catch (err: unknown) {
+    const { handleApiError, getErrorTranslationKey } = await import('@/scripts/utils/error-handling')
+    const normalized = handleApiError(err)
+    const key = getErrorTranslationKey(normalized.message)
+    notificationStore.showNotification({
+      type: 'error',
+      message: key ? t(key) : normalized.message,
+    })
+    isBusy.value = false
+  }
+}
+
+async function onVerifyMfaPasskey(): Promise<void> {
+  if (!mfaChallenge.value) return
+
+  isBusy.value = true
+  try {
+    await authStore.verifyMfaPasskey(mfaChallenge.value.challenge_token)
+    finishLogin()
+  } catch (err: unknown) {
+    const { handleApiError, getErrorTranslationKey } = await import('@/scripts/utils/error-handling')
+    const normalized = handleApiError(err)
+    const key = getErrorTranslationKey(normalized.message)
+    notificationStore.showNotification({
+      type: 'error',
+      message: key ? t(key) : normalized.message,
     })
     isBusy.value = false
   }

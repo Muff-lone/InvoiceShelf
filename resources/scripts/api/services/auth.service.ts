@@ -2,6 +2,10 @@ import { client } from '../client'
 import { API } from '../endpoints'
 import type { User } from '@/scripts/types/domain/user'
 import type { ApiResponse } from '@/scripts/types/api'
+import type {
+  SerializedPasskeyAssertion,
+  SerializedPasskeyRegistration,
+} from '@/scripts/utils/webauthn'
 
 export interface LoginPayload {
   email: string
@@ -9,9 +13,24 @@ export interface LoginPayload {
   remember?: boolean
 }
 
+export interface MfaChallengeMethods {
+  totp: boolean
+  recovery_code: boolean
+  passkey: boolean
+}
+
+export interface MfaChallengeResponse {
+  two_factor_required: true
+  challenge_token: string
+  methods: MfaChallengeMethods
+}
+
 export interface LoginResponse {
-  token: string
-  user: User
+  token?: string
+  user?: User
+  two_factor_required?: boolean
+  challenge_token?: string
+  methods?: MfaChallengeMethods
 }
 
 /**
@@ -25,8 +44,44 @@ export interface TokenLoginPayload {
 }
 
 export interface TokenLoginResponse {
-  type: string
-  token: string
+  type?: string
+  token?: string
+  two_factor_required?: boolean
+  challenge_token?: string
+  methods?: MfaChallengeMethods
+}
+
+export interface WebAuthnPasskey {
+  id: number
+  name: string
+  aaguid: string | null
+  transports: string[]
+  last_used_at: string | null
+  created_at: string | null
+}
+
+export interface MfaStatusResponse {
+  mfa_enabled: boolean
+  totp_enabled: boolean
+  totp_confirmed_at: string | null
+  recovery_codes_remaining: number
+  passkeys: WebAuthnPasskey[]
+}
+
+export interface MfaTotpSetupResponse {
+  secret: string
+  otpauth_uri: string
+  qr_code_data_uri: string
+}
+
+export interface PasskeyAssertionOptionsResponse {
+  passkey_login_token?: string
+  publicKey: Record<string, unknown>
+}
+
+export interface PasskeyRegistrationOptionsResponse {
+  registration_token: string
+  publicKey: Record<string, unknown>
 }
 
 export interface ForgotPasswordPayload {
@@ -64,10 +119,35 @@ export const authService = {
     await client.get(API.CSRF_COOKIE)
   },
 
-  async login(payload: LoginPayload): Promise<ApiResponse<LoginResponse>> {
+  async login(payload: LoginPayload): Promise<LoginResponse> {
     await client.get(API.CSRF_COOKIE)
-    const { data } = await client.post(API.LOGIN, payload)
+    const { data } = await client.post<LoginResponse>(API.LOGIN, payload)
     return data
+  },
+
+  async verifyMfa(payload: {
+    challenge_token: string
+    code?: string
+    credential?: SerializedPasskeyAssertion
+  }): Promise<void> {
+    await client.post(API.LOGIN_MFA_VERIFY, payload)
+  },
+
+  async getPasskeyLoginOptions(challengeToken?: string): Promise<PasskeyAssertionOptionsResponse> {
+    await client.get(API.CSRF_COOKIE)
+    const { data } = await client.post<PasskeyAssertionOptionsResponse>(
+      API.LOGIN_MFA_PASSKEY_OPTIONS,
+      challengeToken ? { challenge_token: challengeToken } : {},
+    )
+    return data
+  },
+
+  async loginWithPasskey(payload: {
+    passkey_login_token: string
+    credential: SerializedPasskeyAssertion
+    remember?: boolean
+  }): Promise<void> {
+    await client.post(API.LOGIN_MFA_PASSKEY_LOGIN, payload)
   },
 
   async logout(): Promise<void> {
@@ -82,12 +162,103 @@ export const authService = {
     return data
   },
 
+  async verifyMfaWithToken(payload: {
+    challenge_token: string
+    code?: string
+    credential?: SerializedPasskeyAssertion
+  }): Promise<TokenLoginResponse> {
+    const { data } = await client.post<TokenLoginResponse>(API.TOKEN_MFA_VERIFY, payload)
+    return data
+  },
+
+  async getPasskeyTokenOptions(challengeToken?: string): Promise<PasskeyAssertionOptionsResponse> {
+    const { data } = await client.post<PasskeyAssertionOptionsResponse>(
+      API.TOKEN_MFA_PASSKEY_OPTIONS,
+      challengeToken ? { challenge_token: challengeToken } : {},
+    )
+    return data
+  },
+
+  async loginWithPasskeyToken(payload: {
+    passkey_login_token: string
+    credential: SerializedPasskeyAssertion
+    device_name?: string
+  }): Promise<TokenLoginResponse> {
+    const { data } = await client.post<TokenLoginResponse>(API.TOKEN_MFA_PASSKEY_LOGIN, payload)
+    return data
+  },
+
   /**
    * Revoke the token that carries this request, and only that one, so the
    * account's other devices stay signed in.
    */
   async logoutWithToken(): Promise<void> {
     await client.post(API.TOKEN_LOGOUT)
+  },
+
+  // Authenticated MFA management
+  async getMfaStatus(): Promise<MfaStatusResponse> {
+    const { data } = await client.get<MfaStatusResponse>(`${API.AUTH_MFA}/status`)
+    return data
+  },
+
+  async setupTotp(password: string): Promise<MfaTotpSetupResponse> {
+    const { data } = await client.post<MfaTotpSetupResponse>(`${API.AUTH_MFA}/totp/setup`, {
+      password,
+    })
+    return data
+  },
+
+  async confirmTotp(code: string): Promise<{ totp_enabled: boolean; recovery_codes: string[] }> {
+    const { data } = await client.post<{ totp_enabled: boolean; recovery_codes: string[] }>(
+      `${API.AUTH_MFA}/totp/confirm`,
+      { code },
+    )
+    return data
+  },
+
+  async disableTotp(password: string): Promise<{ totp_enabled: boolean; mfa_enabled: boolean }> {
+    const { data } = await client.post<{ totp_enabled: boolean; mfa_enabled: boolean }>(
+      `${API.AUTH_MFA}/totp/disable`,
+      { password },
+    )
+    return data
+  },
+
+  async regenerateRecoveryCodes(password: string): Promise<{ recovery_codes: string[] }> {
+    const { data } = await client.post<{ recovery_codes: string[] }>(
+      `${API.AUTH_MFA}/recovery-codes/regenerate`,
+      { password },
+    )
+    return data
+  },
+
+  async getPasskeyRegistrationOptions(password: string): Promise<PasskeyRegistrationOptionsResponse> {
+    const { data } = await client.post<PasskeyRegistrationOptionsResponse>(
+      `${API.AUTH_MFA}/passkeys/options`,
+      { password },
+    )
+    return data
+  },
+
+  async registerPasskey(payload: {
+    registration_token: string
+    name: string
+    credential: SerializedPasskeyRegistration
+  }): Promise<{ passkey: WebAuthnPasskey; recovery_codes: string[] | null }> {
+    const { data } = await client.post<{
+      passkey: WebAuthnPasskey
+      recovery_codes: string[] | null
+    }>(`${API.AUTH_MFA}/passkeys`, payload)
+    return data
+  },
+
+  async deletePasskey(id: number, password: string): Promise<{ success: boolean }> {
+    const { data } = await client.delete<{ success: boolean }>(
+      `${API.AUTH_MFA}/passkeys/${id}`,
+      { data: { password } },
+    )
+    return data
   },
 
   async forgotPassword(payload: ForgotPasswordPayload): Promise<ApiResponse<{ success: boolean }>> {

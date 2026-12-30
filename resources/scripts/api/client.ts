@@ -52,6 +52,12 @@ let isRedirectingToLogin = false
 // not a session expiry — consumers handle it via their own .catch().
 const AUTH_EXEMPT_URLS: readonly string[] = [
   API.LOGIN,
+  API.LOGIN_MFA_VERIFY,
+  API.LOGIN_MFA_PASSKEY_OPTIONS,
+  API.LOGIN_MFA_PASSKEY_LOGIN,
+  API.TOKEN_MFA_VERIFY,
+  API.TOKEN_MFA_PASSKEY_OPTIONS,
+  API.TOKEN_MFA_PASSKEY_LOGIN,
   API.LOGOUT,
   API.CSRF_COOKIE,
 ]

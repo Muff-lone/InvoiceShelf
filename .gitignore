@@ -51,3 +51,6 @@ yarn.lock
 
 # Node/pnpm cache
 /.pnpm-store/
+
+# Local deployment notes
+/DEPLOY_PROXMOX.md

@@ -116,6 +116,13 @@ const ERROR_TRANSLATION_MAP: Record<string, string> = {
   'fio_api_error': 'errors.fio_api_error',
   'fio_api_unreachable': 'errors.fio_api_unreachable',
   'bank_transaction_already_matched': 'errors.bank_transaction_already_matched',
+  'mfa_invalid_code': 'errors.mfa_invalid_code',
+  'mfa_challenge_expired': 'errors.mfa_challenge_expired',
+  'mfa_too_many_attempts': 'errors.mfa_too_many_attempts',
+  'mfa_not_enabled': 'errors.mfa_not_enabled',
+  'webauthn_verification_failed': 'errors.webauthn_verification_failed',
+  'webauthn_credential_not_found': 'errors.webauthn_credential_not_found',
+  'invalid_current_password': 'errors.invalid_current_password',
 }
 
 /**

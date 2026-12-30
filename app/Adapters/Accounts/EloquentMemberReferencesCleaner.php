@@ -39,5 +39,7 @@ class EloquentMemberReferencesCleaner implements MemberReferencesCleaner
         foreach (self::PURCHASE_RECORDS as $model) {
             $model::query()->where('creator_id', $user->id)->update(['creator_id' => null]);
         }
+
+        $user->webauthnCredentials()->delete();
     }
 }

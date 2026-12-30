@@ -1,16 +1,23 @@
 export const API = {
   // Authentication & Password Reset
   LOGIN: '/login',
+  LOGIN_MFA_VERIFY: '/login/mfa/verify',
+  LOGIN_MFA_PASSKEY_OPTIONS: '/login/mfa/passkey/options',
+  LOGIN_MFA_PASSKEY_LOGIN: '/login/mfa/passkey/login',
   LOGOUT: '/auth/logout',
   FORGOT_PASSWORD: '/api/v1/auth/password/email',
   RESET_PASSWORD: '/api/v1/auth/reset/password',
   AUTH_CHECK: '/api/v1/auth/check',
   AUTH_TOKENS: '/api/v1/auth/tokens', // the caller's own devices: list, and revoke one by id
+  AUTH_MFA: '/api/v1/auth/mfa',
   CSRF_COOKIE: '/sanctum/csrf-cookie',
   // Bearer sign-in, used by the mobile client instead of the session pair
   // above. Both already end in `/login` and `/auth/logout`, so the 401
   // interceptor's exempt list covers them without a second entry.
   TOKEN_LOGIN: '/api/v1/auth/login',
+  TOKEN_MFA_VERIFY: '/api/v1/auth/mfa/verify',
+  TOKEN_MFA_PASSKEY_OPTIONS: '/api/v1/auth/mfa/passkey/options',
+  TOKEN_MFA_PASSKEY_LOGIN: '/api/v1/auth/mfa/passkey/login',
   TOKEN_LOGOUT: '/api/v1/auth/logout',
   REGISTER_WITH_INVITATION: '/api/v1/auth/register-with-invitation',
   INSTALLATION_LOGIN: '/api/v1/installation/login',

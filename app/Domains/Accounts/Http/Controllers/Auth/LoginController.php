@@ -2,25 +2,23 @@
 
 namespace App\Domains\Accounts\Http\Controllers\Auth;
 
+use App\Domains\Accounts\Application\MfaService;
+use App\Domains\Accounts\Http\Requests\MfaPasskeyLoginRequest;
+use App\Domains\Accounts\Http\Requests\MfaVerifyRequest;
+use App\Domains\Accounts\Models\User;
 use App\Platform\Http\Controller;
 use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Auth\AuthenticatesUsers as OpensSessions;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 /**
  * Cookie-session sign-in for the admin shell.
  *
- * This is the second, older way into the admin app, distinct from the bearer
- * flow next door: it opens a `web` session instead of minting a token. The
- * imported trait supplies the whole of it (field validation, the lockout
- * counter, the guard attempt and the success reply), so the only things
- * declared here are where a browser lands afterwards and how signing out is
- * handled.
- *
- * Quirk kept as is: the two sign-in doors disagree about their input. This one
- * validates `email` (the trait's default field name), while the token endpoint
- * takes `username`, so the same payload will not satisfy both.
+ * Supports optional multi-factor authentication (TOTP, recovery/emergency code,
+ * or WebAuthn passkey) as well as passwordless passkey sign-in.
  */
 class LoginController extends Controller
 {
@@ -46,6 +44,84 @@ class LoginController extends Controller
     public function __construct()
     {
         $this->middleware('guest', ['except' => 'logout']);
+    }
+
+    /**
+     * Verify password first; if the account has MFA enabled, issue a
+     * short-lived challenge instead of opening the session cookie.
+     */
+    public function login(Request $request)
+    {
+        $this->validateLogin($request);
+
+        if (method_exists($this, 'hasTooManyLoginAttempts') && $this->hasTooManyLoginAttempts($request)) {
+            $this->fireLockoutEvent($request);
+
+            return $this->sendLockoutResponse($request);
+        }
+
+        $email = strtolower((string) $request->input($this->username()));
+        $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if ($user === null || ! Hash::check((string) $request->input('password'), $user->password)) {
+            $this->incrementLoginAttempts($request);
+
+            return $this->sendFailedLoginResponse($request);
+        }
+
+        if ($user->hasMfaEnabled()) {
+            $this->clearLoginAttempts($request);
+
+            return response()->json(
+                app(MfaService::class)->createLoginChallenge($user, 'web', [
+                    'remember' => $request->boolean('remember'),
+                ])
+            );
+        }
+
+        $this->guard()->login($user, $request->boolean('remember'));
+
+        return $this->sendLoginResponse($request);
+    }
+
+    public function verifyMfa(MfaVerifyRequest $request, MfaService $mfa)
+    {
+        $result = $mfa->verifyLoginChallenge(
+            (string) $request->validated('challenge_token'),
+            'web',
+            $request->validated('code'),
+            $request->validated('credential'),
+        );
+
+        $this->guard()->login($result['user'], (bool) ($result['meta']['remember'] ?? false));
+
+        return $this->sendLoginResponse($request);
+    }
+
+    public function passkeyOptions(Request $request, MfaService $mfa): JsonResponse
+    {
+        $challengeToken = $request->input('challenge_token');
+
+        return response()->json(
+            $mfa->beginPasskeyAssertion(
+                $request,
+                'web',
+                is_string($challengeToken) && $challengeToken !== '' ? $challengeToken : null,
+            )
+        );
+    }
+
+    public function passkeyLogin(MfaPasskeyLoginRequest $request, MfaService $mfa)
+    {
+        $user = $mfa->verifyPasswordlessPasskeyLogin(
+            (string) $request->validated('passkey_login_token'),
+            'web',
+            (array) $request->validated('credential'),
+        );
+
+        $this->guard()->login($user, (bool) $request->boolean('remember'));
+
+        return $this->sendLoginResponse($request);
     }
 
     /**
