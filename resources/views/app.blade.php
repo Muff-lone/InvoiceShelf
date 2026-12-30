@@ -10,11 +10,11 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicons/favicon-16x16.png">
     <link rel="manifest" href="/favicons/site.webmanifest">
-    <link rel="mask-icon" href="/favicons/safari-pinned-tab.svg" color="#4c3cd6">
+    <link rel="mask-icon" href="/favicons/safari-pinned-tab.svg" color="#47c267">
     <link rel="shortcut icon" href="/favicons/favicon.ico">
-    <meta name="msapplication-TileColor" content="#4c3cd6">
+    <meta name="msapplication-TileColor" content="#14141e">
     <meta name="msapplication-config" content="/favicons/browserconfig.xml">
-    <meta name="theme-color" content="#1c1845">
+    <meta name="theme-color" content="#14141e">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     @vite('resources/scripts/main.ts')
