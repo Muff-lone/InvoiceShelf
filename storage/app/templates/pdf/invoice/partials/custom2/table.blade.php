@@ -17,7 +17,6 @@
     <table width="100%" class="items-table" cellspacing="0" cellpadding="0" border="0">
         <thead>
             <tr class="item-table-heading-row">
-                <th width="14%" class="item-table-heading text-left">Množství</th>
                 <th class="item-table-heading text-left">Položka</th>
                 @if(!empty($customFields))
                     @foreach($customFields as $field)
@@ -27,6 +26,7 @@
                 @unless($isNonVatDocument)
                     <th width="12%" class="item-table-heading text-right">DPH</th>
                 @endunless
+                <th width="14%" class="item-table-heading text-right">Množství</th>
                 <th width="18%" class="item-table-heading text-right">CENA ZA MJ</th>
                 @if($invoice->discount_per_item === 'YES')
                     <th width="12%" class="item-table-heading text-right">@lang('pdf_discount_label')</th>
@@ -51,9 +51,6 @@
                 @endphp
                 <tr class="item-row">
                     <td class="item-cell text-left" style="vertical-align: top;">
-                        {{ $item->quantity }} @if($item->unit_name){{ $item->unit_name }}@endif
-                    </td>
-                    <td class="item-cell text-left" style="vertical-align: top;">
                         <span class="item-name">{{ $item->name }}</span>
                         @if ($item->description)
                             <span class="item-description">{!! nl2br(htmlspecialchars($item->description)) !!}</span>
@@ -71,6 +68,9 @@
                             {{ $taxPercent !== null ? $taxPercent . ' %' : '0 %' }}
                         </td>
                     @endunless
+                    <td class="item-cell text-right" style="vertical-align: top;">
+                        {{ $item->quantity }} @if($item->unit_name){{ $item->unit_name }}@endif
+                    </td>
                     <td class="item-cell text-right" style="vertical-align: top;">
                         {!! format_money_pdf($item->price, $currency) !!}
                     </td>

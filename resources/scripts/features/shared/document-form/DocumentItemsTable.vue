@@ -76,7 +76,7 @@
           v-if="formData.discount_per_item === 'YES'"
           style="width: 15%; min-width: 160px"
         />
-        <col style="width: 15%; min-width: 120px" />
+        <col style="width: 18%; min-width: 160px" />
       </colgroup>
 
       <thead class="border-b bg-surface-secondary/70 border-line-light">
@@ -92,7 +92,7 @@
               {{ $t('items.item', 2) }}
             </span>
           </th>
-          <th class="px-5 py-3 text-sm font-medium leading-5 text-end text-muted">
+          <th class="px-5 py-3 text-sm font-medium leading-5 text-end text-muted whitespace-nowrap">
             <BaseContentPlaceholders v-if="isLoading">
               <BaseContentPlaceholdersText :lines="1" class="w-16 h-5" />
             </BaseContentPlaceholders>
@@ -100,7 +100,7 @@
               {{ $t('invoices.item.quantity') }}
             </span>
           </th>
-          <th class="px-5 py-3 text-sm font-medium leading-5 text-start text-muted">
+          <th class="px-5 py-3 text-sm font-medium leading-5 text-start text-muted whitespace-nowrap">
             <BaseContentPlaceholders v-if="isLoading">
               <BaseContentPlaceholdersText :lines="1" class="w-16 h-5" />
             </BaseContentPlaceholders>
@@ -120,7 +120,7 @@
             </span>
           </th>
           <th
-            class="px-5 py-3 text-sm font-medium leading-5 text-end text-muted"
+            class="px-5 py-3 text-sm font-medium leading-5 text-end text-muted whitespace-nowrap"
             :class="taxIncludedSetting === 'YES' ? '' : 'rounded-se-xl'"
           >
             <BaseContentPlaceholders v-if="isLoading">

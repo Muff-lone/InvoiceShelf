@@ -189,7 +189,7 @@
             v-if="formData.discount_per_item === 'YES'"
             style="width: 15%; min-width: 160px"
           />
-          <col style="width: 15%; min-width: 120px" />
+          <col style="width: 18%; min-width: 160px" />
         </colgroup>
         <tbody>
           <tr>

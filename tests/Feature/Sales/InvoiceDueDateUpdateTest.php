@@ -95,6 +95,16 @@ test('updating due_date persists to DB, detail API response, and custom2 PDF pre
 
     expect($html)->toContain('28.02.2027')
         ->and($html)->not->toContain('14.01.2027');
+
+    $itemPos = strpos($html, '>Položka</th>');
+    $qtyPos = strpos($html, '>Množství</th>');
+    $pricePos = strpos($html, '>CENA ZA MJ</th>');
+
+    expect($itemPos)->not->toBeFalse()
+        ->and($qtyPos)->not->toBeFalse()
+        ->and($pricePos)->not->toBeFalse()
+        ->and($itemPos)->toBeLessThan($qtyPos)
+        ->and($qtyPos)->toBeLessThan($pricePos);
 });
 
 test('clearing due_date returns null formatted_due_date instead of today', function () {
