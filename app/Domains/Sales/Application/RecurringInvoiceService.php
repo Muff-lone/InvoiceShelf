@@ -320,6 +320,7 @@ class RecurringInvoiceService
         $newInvoice['discount'] = $recurringInvoice->discount;
         $newInvoice['discount_type'] = $recurringInvoice->discount_type;
         $newInvoice['notes'] = $recurringInvoice->notes;
+        $newInvoice['intro_text'] = $recurringInvoice->intro_text;
         $newInvoice['exchange_rate'] = $recurringInvoice->exchange_rate;
         $newInvoice['sales_tax_type'] = $recurringInvoice->sales_tax_type;
         $newInvoice['sales_tax_address_type'] = $recurringInvoice->sales_tax_address_type;

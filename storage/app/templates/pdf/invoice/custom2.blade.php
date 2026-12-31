@@ -599,9 +599,11 @@
     </table>
 
     {{-- Intro heading before table --}}
-    <div class="intro-heading">
-        Fakturujeme Vám následující položky
-    </div>
+    @if (filled($invoice->intro_text))
+        <div class="intro-heading">
+            {!! nl2br(e($invoice->intro_text)) !!}
+        </div>
+    @endif
 
     {{-- Items Table & Bottom Totals / QR Code --}}
     <div class="items-table-wrapper">

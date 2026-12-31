@@ -710,7 +710,11 @@
     "original_invoice": "Původní faktura",
     "cancelled": "Stornováno",
     "cancelled_via_credit_note": "Stornováno dobropisem",
-    "allocated_payments": "Přiřazené platby"
+    "allocated_payments": "Přiřazené platby",
+    "intro_text": "Úvodní text před položkami (volitelné)",
+    "intro_text_help": "Zobrazí se v PDF přímo nad tabulkou položek. Pokud pole vymažete, text se v PDF nezobrazí.",
+    "intro_text_default": "Fakturujeme Vám následující položky",
+    "intro_text_placeholder": "např. Fakturujeme Vám následující položky"
   },
   "recurring_invoices": {
     "title": "Opakující se faktury",

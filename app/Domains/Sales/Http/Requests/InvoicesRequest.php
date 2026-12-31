@@ -46,6 +46,7 @@ class InvoicesRequest extends FormRequest
             'company_bank_account_id' => 'nullable|integer',
             'vat_regime' => 'nullable|string|max:40',
             'vat_clause_text' => 'nullable|string|max:1000',
+            'intro_text' => 'nullable|string|max:2000',
             'customer_id' => 'required',
             'currency_id' => 'nullable|integer|exists:currencies,id',
             'invoice_number' => ['required', $this->uniqueNumber()],

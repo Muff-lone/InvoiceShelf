@@ -79,6 +79,7 @@ export interface InvoiceFormData {
   specific_symbol: string | null
   payment_method: string | null
   notes: string | null
+  intro_text: string | null
   discount: number
   discount_type: DiscountType
   discount_val: number
@@ -120,6 +121,7 @@ function createInvoiceStub(): InvoiceFormData {
     specific_symbol: null,
     payment_method: 'bank_transfer',
     notes: '',
+    intro_text: null,
     discount: 0,
     discount_type: 'fixed',
     discount_val: 0,

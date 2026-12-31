@@ -58,6 +58,7 @@ class RecurringInvoiceResource extends JsonResource
             'tax_included' => $recurring->tax_included,
             'discount_per_item' => $recurring->discount_per_item,
             'notes' => $recurring->notes,
+            'intro_text' => $recurring->intro_text,
             'discount_type' => $recurring->discount_type,
             'discount' => $recurring->discount,
             'discount_val' => $recurring->discount_val,

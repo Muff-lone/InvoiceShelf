@@ -710,7 +710,11 @@
       "exempt": "VAT Exempt Supply"
     },
     "vat_clause_text": "Custom VAT Clause (optional)",
-    "allocated_payments": "Allocated Payments"
+    "allocated_payments": "Allocated Payments",
+    "intro_text": "Introductory Text (optional)",
+    "intro_text_help": "Displayed in the PDF right above the items table. Leave blank to hide it.",
+    "intro_text_default": "Fakturujeme Vám následující položky",
+    "intro_text_placeholder": "e.g. Fakturujeme Vám následující položky"
   },
   "recurring_invoices": {
     "title": "Recurring Invoices",

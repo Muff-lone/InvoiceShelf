@@ -381,6 +381,7 @@ class InvoiceService implements InvoicePdfDataProvider
             'tax_per_item',
             'discount_per_item',
             'notes',
+            'intro_text',
             'sales_tax_type',
             'sales_tax_address_type',
             'payment_method',

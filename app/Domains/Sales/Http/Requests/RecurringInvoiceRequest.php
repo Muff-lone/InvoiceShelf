@@ -65,6 +65,11 @@ class RecurringInvoiceRequest extends FormRequest
             'exchange_rate' => [
                 'nullable',
             ],
+            'intro_text' => [
+                'nullable',
+                'string',
+                'max:2000',
+            ],
             'discount' => [
                 'numeric',
                 'required',

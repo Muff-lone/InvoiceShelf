@@ -115,6 +115,7 @@ export interface Invoice {
   tax_included: boolean | null
   discount_per_item: string | null
   notes: string | null
+  intro_text?: string | null
   discount_type: DiscountType
   discount: number
   discount_val: number
@@ -180,6 +181,7 @@ export interface CreateInvoicePayload {
   vat_clause_text?: string | null
   template_name?: string | null
   notes?: string | null
+  intro_text?: string | null
   discount_type?: DiscountType
   discount?: number
   discount_val?: number

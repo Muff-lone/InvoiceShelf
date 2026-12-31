@@ -431,6 +431,12 @@
             @endif
         </div>
 
+        @if (filled($invoice->intro_text))
+            <div style="clear: both; padding: 12px 30px 4px 30px; font-size: 13px; color: #595959; line-height: 18px;">
+                {!! nl2br(e($invoice->intro_text)) !!}
+            </div>
+        @endif
+
         <div class="items-table-wrapper" style="position: relative; clear: both;">
             @include('app.pdf.invoice.partials.table')
         </div>

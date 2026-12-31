@@ -81,6 +81,21 @@
         :is-recurring="isRecurring"
       />
 
+      <div class="p-4 mb-6 border glass rounded-xl md:p-5">
+        <BaseInputGroup
+          :label="$t('invoices.intro_text')"
+          :help-text="$t('invoices.intro_text_help')"
+          :content-loading="isLoadingContent"
+        >
+          <BaseTextarea
+            v-model="invoiceStore.newInvoice.intro_text"
+            :content-loading="isLoadingContent"
+            :placeholder="$t('invoices.intro_text_placeholder')"
+            rows="2"
+          />
+        </BaseInputGroup>
+      </div>
+
       <BaseScrollPane>
         <!-- Invoice Items -->
         <DocumentItemsTable
@@ -235,6 +250,9 @@ const v$ = useVuelidate(
 
 // Initialization
 invoiceStore.resetCurrentInvoice()
+if (!isEdit.value) {
+  invoiceStore.newInvoice.intro_text = t('invoices.intro_text_default')
+}
 v$.value.$reset
 
 // Check for recurring mode
@@ -259,6 +277,7 @@ if (isRecurringEdit.value) {
     invoiceStore.newInvoice.items = ri.items as typeof invoiceStore.newInvoice.items
     invoiceStore.newInvoice.taxes = ri.taxes as typeof invoiceStore.newInvoice.taxes
     invoiceStore.newInvoice.notes = ri.notes
+    invoiceStore.newInvoice.intro_text = (ri as Record<string, unknown>).intro_text as string | null ?? null
     invoiceStore.newInvoice.discount = ri.discount
     invoiceStore.newInvoice.discount_type = ri.discount_type as typeof invoiceStore.newInvoice.discount_type
     invoiceStore.newInvoice.discount_val = ri.discount_val
@@ -408,6 +427,7 @@ async function submitForm(): Promise<void> {
         sales_tax_type: invoiceData.sales_tax_type,
         sales_tax_address_type: invoiceData.sales_tax_address_type,
         notes: invoiceData.notes,
+        intro_text: invoiceData.intro_text,
         template_name: invoiceData.template_name,
         items: cloneDeep(invoiceData.items),
         taxes: cloneDeep(invoiceData.taxes),

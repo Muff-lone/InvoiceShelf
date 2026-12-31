@@ -54,6 +54,7 @@ class InvoiceResource extends JsonResource
             'tax_per_item' => $invoice->tax_per_item,
             'discount_per_item' => $invoice->discount_per_item,
             'notes' => $invoice->getNotes(),
+            'intro_text' => $invoice->intro_text,
             'discount_type' => $invoice->discount_type,
             'discount' => $invoice->discount,
             'discount_val' => $invoice->discount_val,
