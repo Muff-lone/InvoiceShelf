@@ -51,6 +51,11 @@ if ! mkdir -p \
     exit 1
 fi
 
+if [ -d /var/www/html/resources/shipped-pdf-templates ]; then
+    echo "**** Syncing shipped PDF templates into storage ****"
+    cp -rf /var/www/html/resources/shipped-pdf-templates/. /var/www/html/storage/app/templates/pdf/
+fi
+
 # Marketplace installs unpack modules into Modules/, which the compose examples
 # mount as a named volume. An unwritable directory does not stop the app from
 # serving, so warn instead of aborting, with the same fix as for storage/. On a
@@ -160,6 +165,7 @@ if [ -w bootstrap/cache ]; then
     ./artisan config:clear 2>/dev/null || true
 fi
 ./artisan cache:clear 2>/dev/null || true
+./artisan view:clear 2>/dev/null || true
 
 # The image carries the link; this repairs it on a writable root, where a
 # bind-mounted checkout may lack it or point it somewhere else.

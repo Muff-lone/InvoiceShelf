@@ -45,6 +45,10 @@ FROM base AS production
     # never clobber the fresh one produced by static_builder.
     COPY --chown=www-data:www-data . /var/www/html
     COPY --from=static_builder --chown=www-data:www-data /var/www/html/public/build /var/www/html/public/build
+    # Keep a copy of repo-shipped custom PDF templates outside storage/ so the
+    # entrypoint can sync them into a persistent /var/www/html/storage volume on
+    # upgrade (otherwise an existing volume shadows updated templates in the image).
+    COPY --chown=www-data:www-data storage/app/templates/pdf /var/www/html/resources/shipped-pdf-templates
     # Nothing under Modules/ is tracked, so the copy above does not create the
     # directory. The compose examples mount a named volume there, and Docker seeds
     # a fresh volume from the image path, ownership included: with no directory in
