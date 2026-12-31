@@ -424,6 +424,10 @@ class Invoice extends Model implements HasMedia
      */
     public function getFormattedDueDateAttribute($value)
     {
+        if (empty($this->due_date)) {
+            return null;
+        }
+
         return Carbon::parse($this->due_date)->translatedFormat($this->documentDateFormat());
     }
 

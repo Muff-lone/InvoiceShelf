@@ -354,6 +354,7 @@ const canCreateEstimate = computed<boolean>(() => {
 })
 
 const invoiceData = ref<Invoice | null>(null)
+const pdfCacheBuster = ref<number>(Date.now())
 const isMarkAsSent = ref<boolean>(false)
 const isLoading = ref<boolean>(false)
 
@@ -432,7 +433,8 @@ const getOrderBy = computed<boolean>(() => {
 })
 
 const shareableLink = computed<string>(() => {
-  return `/invoices/pdf/${invoiceData.value?.unique_hash ?? ''}`
+  const hash = invoiceData.value?.unique_hash
+  return hash ? `/invoices/pdf/${hash}?v=${pdfCacheBuster.value}` : ''
 })
 
 watch(route, (to) => {
@@ -558,6 +560,7 @@ function addScrollListener(): void {
 async function loadInvoice(): Promise<void> {
   const response = await invoiceStore.fetchInvoice(Number(route.params.id))
   if (response.data) {
+    pdfCacheBuster.value = Date.now()
     invoiceData.value = { ...response.data.data } as Invoice
   }
 }

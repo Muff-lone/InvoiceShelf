@@ -32,6 +32,7 @@
       :disabled="disabled"
       :config="config"
       :class="[defaultInputClass, inputInvalidClass, inputDisabledClass]"
+      @on-change="onDateChange"
     />
   </div>
 </template>
@@ -97,6 +98,7 @@ const fpLocale = flatpickrLocale(userStore.currentUserSettings.language)
 
 interface FlatPickrConfig {
   altInput: boolean
+  dateFormat?: string
   enableTime: boolean
   time_24hr: boolean
   locale: CustomLocale | Locale
@@ -138,6 +140,7 @@ function applyFieldAttrs(input?: HTMLInputElement): void {
 
 const config = reactive<FlatPickrConfig>({
   altInput: true,
+  dateFormat: props.enableTime ? 'Y-m-d H:i' : 'Y-m-d',
   // Inside a dialog the calendar opens in place, within its focus trap
   static: inject(DIALOG_LAYER, null) !== null,
   enableTime: props.enableTime,
@@ -199,18 +202,23 @@ function onClickDp(): void {
   dp.value?.fp.open()
 }
 
+function onDateChange(_selectedDates: Date[], dateStr: string): void {
+  if (dateStr !== props.modelValue) {
+    emit('update:modelValue', dateStr)
+  }
+}
+
 watch(
   () => props.enableTime,
   () => {
-    if (props.enableTime) {
-      config.enableTime = props.enableTime
-    }
+    config.enableTime = props.enableTime
+    config.dateFormat = props.enableTime ? 'Y-m-d H:i' : 'Y-m-d'
   },
   { immediate: true }
 )
 
 watch(
-  () => carbonFormat,
+  [carbonFormat, carbonFormatWithTime, () => props.enableTime],
   () => {
     if (!props.enableTime) {
       config.altFormat = carbonFormat.value ? carbonFormat.value : 'd M Y'

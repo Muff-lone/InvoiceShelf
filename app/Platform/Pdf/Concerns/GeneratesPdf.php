@@ -56,7 +56,8 @@ trait GeneratesPdf
 
         return response($body, 200)
             ->header('Content-Type', 'application/pdf')
-            ->header('Content-Disposition', sprintf('inline; filename="%s"', $file_name));
+            ->header('Content-Disposition', sprintf('inline; filename="%s"', $file_name))
+            ->header('Cache-Control', 'private, no-cache, no-store, must-revalidate');
     }
 
     /**
@@ -127,10 +128,10 @@ trait GeneratesPdf
         Storage::disk('local')->put($temp_file, $pdf->output());
 
         if ($deleteExistingFile) {
-            // Note: the document id is handed over where a collection name
-            // belongs, so this empties a collection nobody files anything
-            // under, and the superseded archive survives. Left as it stands.
-            $this->clearMediaCollection($this->id);
+            // Clear the collection so superseded PDF archives do not shadow
+            // updated renders when save_pdf_to_disk is 'YES' (getGeneratedPDF
+            // reads ->first()).
+            $this->clearMediaCollection($collection_name);
         }
 
         $default_disk = FileDisk::whereSetAsDefault(true)->first();

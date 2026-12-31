@@ -143,7 +143,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import cloneDeep from 'lodash/cloneDeep'
@@ -333,13 +333,15 @@ watch(
   () => invoiceStore.newInvoice.due_date,
   (newDueDate, oldDueDate) => {
     if (
-      !isAutoUpdatingDueDate
-      && newDueDate !== oldDueDate
-      && oldDueDate !== undefined
-      && newDueDate !== expectedAutoDueDate.value
+      isLoadingContent.value
+      || isAutoUpdatingDueDate
+      || !oldDueDate
+      || newDueDate === oldDueDate
+      || newDueDate === expectedAutoDueDate.value
     ) {
-      dueDateManuallyChanged.value = true
+      return
     }
+    dueDateManuallyChanged.value = true
   },
 )
 
@@ -350,10 +352,12 @@ watch(
   () => invoiceStore.newInvoice.invoice_date,
   (newInvoiceDate, oldInvoiceDate) => {
     if (
-      companyStore.selectedCompanySettings?.invoice_set_due_date_automatically !== 'YES'
+      isEdit.value
+      || isLoadingContent.value
+      || companyStore.selectedCompanySettings?.invoice_set_due_date_automatically !== 'YES'
       || !newInvoiceDate
+      || !oldInvoiceDate
       || newInvoiceDate === oldInvoiceDate
-      || oldInvoiceDate === undefined
     ) {
       return
     }
@@ -385,7 +389,9 @@ watch(
 
     isAutoUpdatingDueDate = true
     invoiceStore.newInvoice.due_date = calculatedDueDate
-    isAutoUpdatingDueDate = false
+    nextTick(() => {
+      isAutoUpdatingDueDate = false
+    })
   },
 )
 

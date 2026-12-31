@@ -132,6 +132,10 @@ class InvoiceService implements InvoicePdfDataProvider
         $attributes['base_due_amount'] = MoneyConversion::toBaseMinor($attributes['due_amount'], $attributes['exchange_rate']);
         $attributes['customer_sequence_number'] = $serial->nextCustomerSequenceNumber;
 
+        if ($invoice->overdue && (empty($attributes['due_date']) || Carbon::parse($attributes['due_date'])->startOfDay()->gte(Carbon::today()))) {
+            $attributes['overdue'] = false;
+        }
+
         $invoice->update($attributes);
 
         $statusData = $invoice->getInvoiceStatusByAmount($attributes['due_amount']);

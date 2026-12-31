@@ -344,11 +344,17 @@ const customFields = useCustomFields({
 
 
 const enableTime = computed<boolean>(() => {
-  return props.companySettings?.invoice_use_time === 'YES'
+  return (
+    props.companySettings?.invoice_use_time
+    ?? companyStore.selectedCompanySettings?.invoice_use_time
+  ) === 'YES'
 })
 
 const time24h = computed<boolean>(() => {
-  const format = props.companySettings?.carbon_time_format ?? ''
+  const format =
+    props.companySettings?.carbon_time_format
+    ?? companyStore.selectedCompanySettings?.carbon_time_format
+    ?? ''
   return format.indexOf('H') > -1
 })
 </script>
