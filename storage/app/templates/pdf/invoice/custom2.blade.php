@@ -36,15 +36,15 @@
         }
 
         .header-logo-cell {
-            padding: 25px 25px 0 35px;
-            vertical-align: top;
+            padding: 16px 25px 16px 35px;
+            vertical-align: middle;
         }
 
         .header-title-cell {
-            background: #6DC071;
+            background: #566872;
             color: #FFFFFF;
-            padding: 16px 30px;
-            vertical-align: top;
+            padding: 18px 30px;
+            vertical-align: middle;
             text-align: left;
         }
 
