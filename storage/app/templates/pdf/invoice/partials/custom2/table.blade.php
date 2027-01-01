@@ -22,7 +22,7 @@
         $decimalSep = (string) ($target->decimal_separator ?? ',');
         $raw = number_format(abs($amount), $precision, $decimalSep, "\xC2\xA0");
         $digits = str_replace("\xC2\xA0", '&nbsp;', $raw);
-        $symbol = '<span style="font-family: DejaVu Sans;">'.e((string) $target->symbol).'</span>';
+        $symbol = e((string) $target->symbol);
         $rendered = $target->swap_currency_symbol
             ? $digits.'&nbsp;'.$symbol
             : $symbol.'&nbsp;'.$digits;

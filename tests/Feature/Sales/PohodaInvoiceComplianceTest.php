@@ -140,7 +140,7 @@ test('non-VAT payer omits DUZP, renders CELKEM K ÚHRADĚ, order number, Czech f
         ->toContain('CELKEM K ÚHRADĚ')
         ->toContain('Objednávka č.')
         ->toContain('OBJ-2026-77')
-        ->toContain('2&nbsp;000,00&nbsp;<span style="font-family: DejaVu Sans;">Kč</span>')
+        ->toContain('2&nbsp;000,00&nbsp;Kč')
         ->toContain('QR Platba+F');
 
     // Add distinct shipping address -> KONEČNÝ PŘÍJEMCE appears
@@ -188,7 +188,7 @@ test('non-VAT payer omits DUZP, renders CELKEM K ÚHRADĚ, order number, Czech f
         ->assertOk()
         ->getContent();
 
-    expect($eurHtml)->toContain('1&nbsp;531,25&nbsp;<span style="font-family: DejaVu Sans;">€</span>');
+    expect($eurHtml)->toContain('1&nbsp;531,25&nbsp;€');
 });
 
 test('VAT payer auto-fills DUZP and displays it in custom2 PDF', function () {
@@ -299,4 +299,31 @@ test('PaymentQrService builds QR Platba+F SPAYD payload with DT, RN, and X-INV e
         ->toContain('DPPD:20261203')
         ->toContain('TB0:1000.00')
         ->toContain('T0:210.00');
+});
+
+test('exported custom2 PDF uses font subsetting and stays well under 150 KB', function () {
+    $created = $this->postJson('/api/v1/invoices', pohodaPayload($this->customer->id, $this->czk->id, [
+        'invoice_number' => '2322401',
+        'items' => [
+            [
+                'name' => 'Fotografické služby – příprava, úprava, předání',
+                'description' => 'Příliš žluťoučký kůň úpěl ďábelské ódy (Kč / €).',
+                'quantity' => 1,
+                'price' => 200000,
+                'discount' => 0,
+                'discount_val' => 0,
+                'discount_type' => 'fixed',
+                'tax' => 0,
+                'total' => 200000,
+            ],
+        ],
+    ]))->assertOk()->json('data');
+
+    $invoice = Invoice::findOrFail($created['id']);
+    $pdf = $this->get("/invoices/pdf/{$invoice->unique_hash}")
+        ->assertOk()
+        ->getContent();
+
+    expect($pdf)->toStartWith('%PDF-')
+        ->and(strlen($pdf))->toBeLessThan(150_000);
 });
