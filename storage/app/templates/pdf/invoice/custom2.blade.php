@@ -41,7 +41,7 @@
         }
 
         .header-title-cell {
-            background: #0074D9;
+            background: #6DC071;
             color: #FFFFFF;
             padding: 16px 30px;
             vertical-align: top;
@@ -131,7 +131,7 @@
         }
 
         .payment-box {
-            background: #0074D9;
+            background: #566872;
             color: #FFFFFF;
             padding: 14px 25px 14px 35px;
             vertical-align: top;
@@ -307,7 +307,7 @@
 
         .tax-accent-line {
             height: 2px;
-            background: #0074D9;
+            background: #6DC071;
             margin-top: 2px;
             margin-bottom: 10px;
         }
@@ -316,7 +316,7 @@
             text-align: right;
             font-size: 26px;
             font-weight: bold;
-            color: #0074D9;
+            color: #566872;
             padding-right: 10px;
             margin-top: 6px;
         }
@@ -331,7 +331,7 @@
 
         .amount-due-line {
             font-weight: bold;
-            color: #0074D9;
+            color: #566872;
             margin-top: 3px;
         }
 
@@ -394,7 +394,7 @@
                 @if ($logoSrc)
                     <img style="max-height: 48px; max-width: 240px;" src="{{ $logoSrc }}" alt="Company Logo">
                 @elseif ($invoice->company)
-                    <div style="font-size: 20px; font-weight: bold; color: #0074D9; text-transform: uppercase;">
+                    <div style="font-size: 20px; font-weight: bold; color: #566872; text-transform: uppercase;">
                         {{ $invoice->company->name }}
                     </div>
                 @endif
