@@ -48,6 +48,7 @@
       </BaseInputGroup>
 
       <BaseInputGroup
+        v-if="showTaxableSupplyDate"
         :label="$t('invoices.taxable_supply_date')"
         :content-loading="isLoading"
       >
@@ -69,6 +70,18 @@
           v-model="invoiceStore.newInvoice.invoice_number"
           :content-loading="isLoading"
           @input="v.invoice_number.$touch()"
+        />
+      </BaseInputGroup>
+
+      <BaseInputGroup
+        :label="$t('invoices.ref_number')"
+        :content-loading="isLoading"
+        :error="v.reference_number?.$error && v.reference_number.$errors[0]?.$message"
+      >
+        <BaseInput
+          v-model="invoiceStore.newInvoice.reference_number"
+          :content-loading="isLoading"
+          type="text"
         />
       </BaseInputGroup>
 
@@ -210,7 +223,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ExchangeRateConverter } from '../../../shared/document-form'
 import { useInvoiceStore } from '../store'
@@ -309,6 +322,22 @@ const vatRegimeOptions = computed(() => [
     label: t('invoices.vat_regimes.third_country_outside_scope'),
   },
 ])
+
+const showTaxableSupplyDate = computed<boolean>(() => {
+  const regime = invoiceStore.newInvoice.vat_regime
+  return !regime || (regime !== 'non_vat_payer' && regime !== 'identified_person_domestic')
+})
+
+watch(
+  () => invoiceStore.newInvoice.vat_regime,
+  (regime) => {
+    if (regime === 'non_vat_payer' || regime === 'identified_person_domestic') {
+      invoiceStore.newInvoice.taxable_supply_date = ''
+    } else if (!invoiceStore.newInvoice.taxable_supply_date && invoiceStore.newInvoice.invoice_date) {
+      invoiceStore.newInvoice.taxable_supply_date = String(invoiceStore.newInvoice.invoice_date).slice(0, 10)
+    }
+  },
+)
 
 const showVatClause = computed<boolean>(() => {
   const regime = invoiceStore.newInvoice.vat_regime

@@ -201,6 +201,8 @@ function getFields(): void {
         { label: 'Address Street 1', value: 'COMPANY_ADDRESS_STREET_1' },
         { label: 'Address Street 2', value: 'COMPANY_ADDRESS_STREET_2' },
         { label: 'Phone', value: 'COMPANY_PHONE' },
+        { label: 'Email', value: 'COMPANY_EMAIL' },
+        { label: 'Website', value: 'COMPANY_WEBSITE' },
         { label: 'Zip Code', value: 'COMPANY_ZIP_CODE' },
         { label: 'Vat Id', value: 'COMPANY_VAT' },
         { label: 'Tax Id', value: 'COMPANY_TAX' },

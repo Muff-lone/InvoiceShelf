@@ -29,6 +29,8 @@ class CompanyResource extends JsonResource
         return [
             'id' => $company->id,
             'name' => $company->name,
+            'email' => $company->email,
+            'website' => $company->website,
             'ico' => $company->ico ?? $company->tax_id,
             'vat_id' => $company->vat_id,
             'tax_id' => $company->tax_id ?? $company->ico,

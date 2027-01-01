@@ -34,6 +34,8 @@ export interface CompanyBankAccount {
 export interface Company {
   id: number
   name: string
+  email?: string | null
+  website?: string | null
   ico?: string | null
   vat_id: string | null
   tax_id: string | null

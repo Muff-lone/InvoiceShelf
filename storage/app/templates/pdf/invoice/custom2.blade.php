@@ -111,7 +111,8 @@
         .id-label {
             font-size: 13px;
             color: #5E5E5E;
-            width: 50px;
+            width: 65px;
+            white-space: nowrap;
             padding: 2px 0;
             text-align: left;
         }
@@ -437,6 +438,9 @@
 
                 @php
                     $companyIco = $invoice->company?->ico ?: $invoice->company?->tax_id;
+                    $companyPhone = $invoice->company?->address?->phone;
+                    $companyEmail = $invoice->company?->email;
+                    $companyWebsite = $invoice->company?->website;
                 @endphp
                 <table class="id-table">
                     @if (!empty($companyIco))
@@ -449,6 +453,24 @@
                         <tr>
                             <td class="id-label">DIČ</td>
                             <td class="id-value">{{ $invoice->company->vat_id }}</td>
+                        </tr>
+                    @endif
+                    @if (!empty($companyPhone))
+                        <tr>
+                            <td class="id-label">Telefon</td>
+                            <td class="id-value">{{ $companyPhone }}</td>
+                        </tr>
+                    @endif
+                    @if (!empty($companyEmail))
+                        <tr>
+                            <td class="id-label">E-mail</td>
+                            <td class="id-value">{{ $companyEmail }}</td>
+                        </tr>
+                    @endif
+                    @if (!empty($companyWebsite))
+                        <tr>
+                            <td class="id-label">Web</td>
+                            <td class="id-value">{{ $companyWebsite }}</td>
                         </tr>
                     @endif
                 </table>
@@ -492,6 +514,46 @@
                         </tr>
                     @endif
                 </table>
+
+                @php
+                    $billing = $invoice->customer?->billingAddress;
+                    $shipping = $invoice->customer?->shippingAddress;
+                    $hasShipping = $shipping && (
+                        trim((string) $shipping->name) !== ''
+                        || trim((string) $shipping->address_street_1) !== ''
+                        || trim((string) $shipping->city) !== ''
+                        || trim((string) $shipping->zip) !== ''
+                    );
+                    $shippingDiffers = $hasShipping && (
+                        ! $billing
+                        || trim((string) $shipping->name) !== trim((string) $billing->name)
+                        || trim((string) $shipping->address_street_1) !== trim((string) $billing->address_street_1)
+                        || trim((string) $shipping->address_street_2) !== trim((string) $billing->address_street_2)
+                        || trim((string) $shipping->zip) !== trim((string) $billing->zip)
+                        || trim((string) $shipping->city) !== trim((string) $billing->city)
+                        || trim((string) $shipping->country_name) !== trim((string) $billing->country_name)
+                    );
+                @endphp
+                @if ($shippingDiffers)
+                    <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid #E4E5E4;">
+                        <div class="section-label">KONEČNÝ PŘÍJEMCE</div>
+                        @if (!empty($shipping->name))
+                            <div class="party-name" style="font-size: 13px;">{{ $shipping->name }}</div>
+                        @endif
+                        <div class="party-address" style="font-size: 12px; line-height: 17px;">
+                            @if (!empty($shipping->address_street_1))
+                                {{ $shipping->address_street_1 }}<br>
+                            @endif
+                            @if (!empty($shipping->address_street_2))
+                                {{ $shipping->address_street_2 }}<br>
+                            @endif
+                            {{ trim($shipping->zip . ' ' . $shipping->city) }}
+                            @if (!empty($shipping->country_name))
+                                <br>{{ $shipping->country_name }}
+                            @endif
+                        </div>
+                    </div>
+                @endif
             </td>
         </tr>
     </table>
@@ -578,6 +640,11 @@
                 </table>
             </td>
             <td width="50%" class="dates-box">
+                @php
+                    $showDuZp = method_exists($invoice, 'requiresTaxableSupplyDate')
+                        ? $invoice->requiresTaxableSupplyDate()
+                        : ($isVatPayer && !in_array($vatRegime, ['non_vat_payer', 'identified_person_domestic'], true));
+                @endphp
                 <table width="100%" cellspacing="0" cellpadding="0">
                     <tr>
                         <td class="box-label-gray">Datum vystavení</td>
@@ -587,10 +654,16 @@
                         <td class="box-label-gray">Datum splatnosti</td>
                         <td class="box-value-gray-bold">{{ $invoice->formattedDueDate }}</td>
                     </tr>
-                    @if ($isVatPayer || !empty($invoice->taxable_supply_date))
+                    @if ($showDuZp)
                         <tr>
                             <td class="box-label-gray">Datum zdan. plnění</td>
                             <td class="box-value-gray">{{ $invoice->formattedTaxableSupplyDate ?: $invoice->formattedInvoiceDate }}</td>
+                        </tr>
+                    @endif
+                    @if (!empty($invoice->reference_number))
+                        <tr>
+                            <td class="box-label-gray">Objednávka č.</td>
+                            <td class="box-value-gray">{{ $invoice->reference_number }}</td>
                         </tr>
                     @endif
                 </table>

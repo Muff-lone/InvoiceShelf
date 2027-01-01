@@ -12,6 +12,24 @@
         ? \App\Domains\Money\Models\Currency::find($homeCurrencyId)
         : null;
     $isForeignCurrency = $currency && $homeCurrency && (int) $currency->id !== (int) $homeCurrency->id && (float) ($invoice->exchange_rate ?? 0) > 0;
+    $formatAmount = static function ($money, $curr = null) use ($currency): string {
+        $target = $curr ?: $currency;
+        $amount = ((float) ($money ?? 0)) / 100;
+        if (! $target) {
+            return format_money_pdf($money, $curr);
+        }
+        $precision = (int) ($target->precision ?? 2);
+        $decimalSep = (string) ($target->decimal_separator ?? ',');
+        $raw = number_format(abs($amount), $precision, $decimalSep, "\xC2\xA0");
+        $digits = str_replace("\xC2\xA0", '&nbsp;', $raw);
+        $symbol = '<span style="font-family: DejaVu Sans;">'.e((string) $target->symbol).'</span>';
+        $rendered = $target->swap_currency_symbol
+            ? $digits.'&nbsp;'.$symbol
+            : $symbol.'&nbsp;'.$digits;
+        $signed = $amount < 0 && preg_match('/[1-9]/', $raw) === 1;
+
+        return $signed ? '-'.$rendered : $rendered;
+    };
 @endphp
 <div class="items-table-inset">
     <table width="100%" class="items-table" cellspacing="0" cellpadding="0" border="0">
@@ -72,12 +90,12 @@
                         {{ $item->quantity }} @if($item->unit_name){{ $item->unit_name }}@endif
                     </td>
                     <td class="item-cell text-right" style="vertical-align: top;">
-                        {!! format_money_pdf($item->price, $currency) !!}
+                        {!! $formatAmount($item->price, $currency) !!}
                     </td>
                     @if($invoice->discount_per_item === 'YES')
                         <td class="item-cell text-right" style="vertical-align: top;">
                             @if($item->discount_type === 'fixed')
-                                {!! format_money_pdf($item->discount_val, $currency) !!}
+                                {!! $formatAmount($item->discount_val, $currency) !!}
                             @endif
                             @if($item->discount_type === 'percentage')
                                 {{$item->discount}}%
@@ -85,7 +103,7 @@
                         </td>
                     @endif
                     <td class="item-cell text-right item-cell-total" style="vertical-align: top;">
-                        {!! format_money_pdf($lineNet, $currency) !!}
+                        {!! $formatAmount($lineNet, $currency) !!}
                     </td>
                 </tr>
             @endforeach
@@ -95,11 +113,13 @@
 
 @php
     $qrImage = null;
+    $qrLabel = __('pdf_qr_payment');
     if (class_exists('\App\Domains\Sales\Support\PaymentQrService')) {
         try {
             $qrService = new \App\Domains\Sales\Support\PaymentQrService();
             $qrPayload = $qrService->generatePayload($invoice);
             $qrImage = $qrPayload ? $qrService->generateQrBase64($qrPayload) : null;
+            $qrLabel = $qrService->qrLabel($qrPayload);
         } catch (\Throwable $e) {}
     }
 
@@ -171,8 +191,8 @@
             <td width="45%" valign="top" style="padding-left: 35px; padding-right: 20px;">
                 @if ($qrImage)
                     <div class="qr-code-box">
-                        <img src="{{ $qrImage }}" style="width: 120px; height: 120px; display: block; margin: 0 auto;" alt="@lang('pdf_qr_payment')">
-                        <div class="qr-code-label">@lang('pdf_qr_payment')</div>
+                        <img src="{{ $qrImage }}" style="width: 120px; height: 120px; display: block; margin: 0 auto;" alt="{{ $qrLabel }}">
+                        <div class="qr-code-label">{{ $qrLabel }}</div>
                     </div>
                 @endif
 
@@ -189,7 +209,7 @@
                     <div style="text-align: right; font-size: 12px; color: #5E5E5E; padding-right: 10px; margin-bottom: 6px;">
                         @lang('pdf_discount_label')
                         @if($invoice->discount_type === 'percentage') ({{ $invoice->discount }}%) @endif:
-                        -{!! format_money_pdf($invoice->discount_val, $currency) !!}
+                        -{!! $formatAmount($invoice->discount_val, $currency) !!}
                     </div>
                 @endif
 
@@ -206,8 +226,8 @@
                             @foreach ($taxRows as $row)
                                 <tr class="tax-data-row">
                                     <td class="tax-cell text-left">{{ $row['rate'] }}</td>
-                                    <td class="tax-cell text-right">{!! format_money_pdf($row['base'], $currency) !!}</td>
-                                    <td class="tax-cell text-right">{!! format_money_pdf($row['tax'], $currency) !!}</td>
+                                    <td class="tax-cell text-right">{!! $formatAmount($row['base'], $currency) !!}</td>
+                                    <td class="tax-cell text-right">{!! $formatAmount($row['tax'], $currency) !!}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -216,9 +236,16 @@
 
                 <div class="tax-accent-line"></div>
 
-                <div class="grand-total-amount">
-                    {!! format_money_pdf($invoice->total, $currency) !!}
-                </div>
+                <table width="100%" cellspacing="0" cellpadding="0" style="margin-top: 6px;">
+                    <tr>
+                        <td style="vertical-align: bottom; font-size: 13px; font-weight: bold; color: #111111; text-transform: uppercase; letter-spacing: 0.4px; padding-left: 10px; padding-bottom: 4px;">
+                            {{ ($creditedTotal > 0 || $amountPaid > 0) ? 'CELKEM' : 'CELKEM K ÚHRADĚ' }}
+                        </td>
+                        <td class="grand-total-amount" style="margin-top: 0; white-space: nowrap;">
+                            {!! $formatAmount($invoice->total, $currency) !!}
+                        </td>
+                    </tr>
+                </table>
 
                 @if ($isForeignCurrency && abs((int) ($invoice->tax ?? 0)) > 0 && class_exists('\App\Support\MoneyConversion'))
                     @php
@@ -231,9 +258,9 @@
                     <div style="text-align: right; font-size: 11px; color: #5E5E5E; margin-top: 6px; padding-right: 10px;">
                         <div>@lang('pdf_exchange_rate_label'): 1 {{ $currency->code }} = {{ rtrim(rtrim(number_format((float) $invoice->exchange_rate, 4, ',', ' '), '0'), ',') }} {{ $homeCurrency->code }}</div>
                         <div>
-                            @lang('pdf_tax_base_in_home_currency', ['currency' => $homeCurrency->code]): {!! format_money_pdf($baseNetMinor, $homeCurrency) !!}
+                            @lang('pdf_tax_base_in_home_currency', ['currency' => $homeCurrency->code]): {!! $formatAmount($baseNetMinor, $homeCurrency) !!}
                             &nbsp;|&nbsp;
-                            @lang('pdf_tax_in_home_currency', ['currency' => $homeCurrency->code]): {!! format_money_pdf($baseTaxMinor, $homeCurrency) !!}
+                            @lang('pdf_tax_in_home_currency', ['currency' => $homeCurrency->code]): {!! $formatAmount($baseTaxMinor, $homeCurrency) !!}
                         </div>
                     </div>
                 @endif
@@ -241,13 +268,13 @@
                 @if($creditedTotal > 0 || $amountPaid > 0)
                     <div class="payment-summary-block">
                         @if($amountPaid > 0)
-                            <div>@lang('pdf_amount_paid'): {!! format_money_pdf($amountPaid, $currency) !!}</div>
+                            <div>@lang('pdf_amount_paid'): {!! $formatAmount($amountPaid, $currency) !!}</div>
                         @endif
                         @if($creditedTotal > 0)
-                            <div>@lang('pdf_amount_credited'): {!! format_money_pdf($creditedTotal, $currency) !!}</div>
+                            <div>@lang('pdf_amount_credited'): {!! $formatAmount($creditedTotal, $currency) !!}</div>
                         @endif
                         <div class="amount-due-line">
-                            @lang('pdf_amount_due'): {!! format_money_pdf($invoice->due_amount, $currency) !!}
+                            @lang('pdf_amount_due'): {!! $formatAmount($invoice->due_amount, $currency) !!}
                         </div>
                     </div>
                 @endif

@@ -24,6 +24,8 @@ class CompanyRequest extends FormRequest
     /** Columns lifted off the validated payload onto the company row. */
     private const COMPANY_FIELDS = [
         'name',
+        'email',
+        'website',
         'ico',
         'vat_id',
         'tax_id',
@@ -60,6 +62,16 @@ class CompanyRequest extends FormRequest
             'name' => [
                 'required',
                 $this->unclaimedName(),
+            ],
+            'email' => [
+                'nullable',
+                'email',
+                'max:255',
+            ],
+            'website' => [
+                'nullable',
+                'string',
+                'max:255',
             ],
             'ico' => [
                 'nullable',

@@ -170,7 +170,7 @@ class Invoice extends Model implements HasMedia
     protected static function booted(): void
     {
         static::creating(function (Invoice $invoice) {
-            if (empty($invoice->taxable_supply_date) && ! empty($invoice->invoice_date)) {
+            if (empty($invoice->taxable_supply_date) && ! empty($invoice->invoice_date) && $invoice->requiresTaxableSupplyDate()) {
                 $invoice->taxable_supply_date = Carbon::parse($invoice->invoice_date)->format('Y-m-d');
             }
 
@@ -910,6 +910,15 @@ class Invoice extends Model implements HasMedia
         }
 
         return 'standard_vat';
+    }
+
+    /**
+     * Whether Czech VAT legislation requires printing a taxable supply date (DUZP).
+     * Non-VAT payers and domestic identified persons do not report DUZP.
+     */
+    public function requiresTaxableSupplyDate(): bool
+    {
+        return ! in_array($this->resolvedVatRegime(), ['non_vat_payer', 'identified_person_domestic'], true);
     }
 
     /**

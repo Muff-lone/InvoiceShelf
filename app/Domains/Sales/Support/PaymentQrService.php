@@ -4,10 +4,12 @@ namespace App\Domains\Sales\Support;
 
 use App\Domains\Sales\Models\Invoice;
 use App\Support\CzechIban;
+use Carbon\Carbon;
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QROutputInterface;
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
+use Illuminate\Support\Str;
 
 class PaymentQrService
 {
@@ -95,7 +97,7 @@ class PaymentQrService
         try {
             $options = new QROptions([
                 'outputType' => QROutputInterface::GDIMAGE_PNG,
-                'eccLevel' => EccLevel::M,
+                'eccLevel' => strlen($payload) <= 250 ? EccLevel::M : EccLevel::L,
                 'scale' => 5,
                 'quietzoneSize' => 2,
                 'outputBase64' => true,
@@ -117,6 +119,19 @@ class PaymentQrService
         return null;
     }
 
+    public function qrLabel(?string $payload): string
+    {
+        if ($payload && str_contains($payload, '*X-INV:')) {
+            return 'QR Platba+F';
+        }
+
+        if ($payload && str_starts_with($payload, "BCD\n")) {
+            return 'SEPA QR';
+        }
+
+        return __('pdf_qr_payment');
+    }
+
     /**
      * @param  array<string, mixed>  $bank
      */
@@ -128,6 +143,16 @@ class PaymentQrService
 
         $acc = $bic !== '' ? "{$iban}+{$bic}" : $iban;
         $payload = "SPD*1.0*AM:{$amount}*CC:{$currencyCode}*ACC:{$acc}";
+
+        if (! empty($invoice->due_date)) {
+            $payload .= '*DT:'.Carbon::parse($invoice->due_date)->format('Ymd');
+        }
+
+        $rawRecipient = (string) ($bank['account_holder'] ?: ($invoice->company?->name ?: ''));
+        $recipient = trim((string) preg_replace('/[\*\r\n]+/', ' ', Str::ascii($rawRecipient)));
+        if ($recipient !== '') {
+            $payload .= '*RN:'.mb_substr($recipient, 0, 35);
+        }
 
         $vs = $this->extractDigits(! empty($invoice->variable_symbol) ? $invoice->variable_symbol : $invoice->invoice_number, 10);
         if ($vs !== '') {
@@ -147,7 +172,119 @@ class PaymentQrService
         $cleanMsg = preg_replace('/[\*\r\n]+/', ' ', 'Faktura '.$invoice->invoice_number) ?? '';
         $payload .= '*MSG:'.mb_substr(trim($cleanMsg), 0, 60);
 
+        $invExtension = $this->buildQrInvoiceExtension($invoice, $currencyCode, $acc, $vs);
+        if ($invExtension !== '') {
+            $payload .= '*X-INV:'.$invExtension;
+        }
+
         return $payload;
+    }
+
+    /**
+     * Build the Czech QR Faktura (ČBA SID*1.0) extension embedded inside SPAYD X-INV.
+     */
+    private function buildQrInvoiceExtension(Invoice $invoice, string $currencyCode, string $acc, string $vs): string
+    {
+        $sanitize = static function (?string $value, int $maxLength): string {
+            if ($value === null || $value === '') {
+                return '';
+            }
+
+            $clean = trim((string) preg_replace('/[\*\r\n]+/', ' ', $value));
+
+            return $clean !== '' ? mb_substr($clean, 0, $maxLength) : '';
+        };
+
+        $invoiceNumber = $sanitize($invoice->invoice_number, 40);
+        if ($invoiceNumber === '' || empty($invoice->invoice_date)) {
+            return '';
+        }
+
+        $requiresDuZp = method_exists($invoice, 'requiresTaxableSupplyDate')
+            ? $invoice->requiresTaxableSupplyDate()
+            : ($invoice->company?->isVatPayer() ?? true);
+
+        $docType = $invoice->isCreditNote() ? '2' : ($requiresDuZp ? '9' : '0');
+        $total = number_format($invoice->total / 100, 2, '.', '');
+
+        $parts = [
+            'SID',
+            '1.0',
+            'ID:'.$invoiceNumber,
+            'DD:'.Carbon::parse($invoice->invoice_date)->format('Ymd'),
+            'AM:'.$total,
+            'CC:'.$currencyCode,
+            'TD:'.$docType,
+            'SA:0',
+        ];
+
+        $orderRef = $sanitize($invoice->reference_number, 20);
+        if ($orderRef !== '') {
+            $parts[] = 'ON:'.$orderRef;
+        }
+
+        if ($vs !== '') {
+            $parts[] = 'VS:'.$vs;
+        }
+
+        if (method_exists($invoice, 'shouldDisplaySupplierVatId') && $invoice->shouldDisplaySupplierVatId()) {
+            $supplierVat = $sanitize($invoice->company?->vat_id, 14);
+            if ($supplierVat !== '') {
+                $parts[] = 'VII:'.$supplierVat;
+            }
+        }
+
+        $supplierIco = $this->extractDigits($invoice->company?->ico ?: $invoice->company?->tax_id, 8);
+        if ($supplierIco !== '') {
+            $parts[] = 'INI:'.$supplierIco;
+        }
+
+        $customerVat = $sanitize($invoice->customer?->tax_id, 14);
+        if ($customerVat !== '') {
+            $parts[] = 'VIR:'.$customerVat;
+        }
+
+        $customerIco = $this->extractDigits($invoice->customer?->ico, 8);
+        if ($customerIco !== '') {
+            $parts[] = 'INR:'.$customerIco;
+        }
+
+        if ($requiresDuZp) {
+            $duzpSource = $invoice->taxable_supply_date ?: $invoice->invoice_date;
+            if (! empty($duzpSource)) {
+                $duzp = Carbon::parse($duzpSource)->format('Ymd');
+                $parts[] = 'DUZP:'.$duzp;
+                $parts[] = 'DPPD:'.$duzp;
+            }
+        }
+
+        if (! empty($invoice->due_date)) {
+            $parts[] = 'DT:'.Carbon::parse($invoice->due_date)->format('Ymd');
+        }
+
+        if (! $requiresDuZp || (int) $invoice->tax === 0) {
+            $parts[] = 'NTB:'.$total;
+        } else {
+            $netMinor = $invoice->tax_included
+                ? ((int) $invoice->total - (int) $invoice->tax)
+                : ((int) $invoice->sub_total - (int) ($invoice->discount_val ?? 0));
+            $parts[] = 'TB0:'.number_format($netMinor / 100, 2, '.', '');
+            $parts[] = 'T0:'.number_format(((int) $invoice->tax) / 100, 2, '.', '');
+        }
+
+        $rate = (float) ($invoice->exchange_rate ?? 1);
+        if ($rate > 0 && abs($rate - 1.0) > 0.000001) {
+            $parts[] = 'FX:'.rtrim(rtrim(number_format($rate, 4, '.', ''), '0'), '.');
+            $parts[] = 'FXA:1';
+        }
+
+        $parts[] = 'ACC:'.$acc;
+        $parts[] = 'X-SW:InvoiceShelf';
+
+        $sid = implode('*', $parts);
+        $sid = str_replace(['\r', '\n'], '', $sid);
+
+        return str_replace(['%', '*', ' '], ['%25', '%2A', '%20'], $sid);
     }
 
     /**

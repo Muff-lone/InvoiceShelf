@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { required, minLength, helpers } from '@vuelidate/validators'
+import { required, minLength, email, helpers } from '@vuelidate/validators'
 import { useVuelidate } from '@vuelidate/core'
 import CustomFieldInput from '@/scripts/features/shared/custom-fields/CustomFieldInput.vue'
 import { useCustomFields } from '@/scripts/features/shared/custom-fields/use-custom-fields'
@@ -17,6 +17,8 @@ import { useCompanyStore } from '../../../../stores/company.store'
 
 interface CompanyFormData {
   name: string | null
+  email: string | null
+  website: string | null
   logo: string | null
   ico: string | null
   tax_id: string | null
@@ -27,7 +29,6 @@ interface CompanyFormData {
   address: {
     address_street_1: string
     address_street_2: string
-    website: string
     country_id: number | null
     state: string
     city: string
@@ -73,6 +74,8 @@ function resolveInitialVatRegime(): CompanyVatRegime {
 
 const companyForm = reactive<CompanyFormData>({
   name: companyStore.selectedCompany?.name ?? null,
+  email: companyStore.selectedCompany?.email ?? null,
+  website: companyStore.selectedCompany?.website ?? null,
   logo: companyStore.selectedCompany?.logo ?? null,
   ico: companyStore.selectedCompany?.ico ?? companyStore.selectedCompany?.tax_id ?? null,
   tax_id: companyStore.selectedCompany?.tax_id ?? companyStore.selectedCompany?.ico ?? null,
@@ -83,7 +86,6 @@ const companyForm = reactive<CompanyFormData>({
   address: {
     address_street_1: (companyStore.selectedCompany?.address as Record<string, string>)?.address_street_1 ?? '',
     address_street_2: (companyStore.selectedCompany?.address as Record<string, string>)?.address_street_2 ?? '',
-    website: (companyStore.selectedCompany?.address as Record<string, string>)?.website ?? '',
     country_id: (companyStore.selectedCompany?.address as Record<string, number | null>)?.country_id ?? null,
     state: (companyStore.selectedCompany?.address as Record<string, string>)?.state ?? '',
     city: (companyStore.selectedCompany?.address as Record<string, string>)?.city ?? '',
@@ -269,6 +271,9 @@ const rules = computed(() => ({
     required: helpers.withMessage(t('validation.required'), required),
     minLength: helpers.withMessage(t('validation.name_min_length'), minLength(3)),
   },
+  email: {
+    email: helpers.withMessage(t('validation.email_incorrect'), email),
+  },
   address: {
     country_id: {
       required: helpers.withMessage(t('validation.required'), required),
@@ -340,6 +345,8 @@ async function updateCompanyData(): Promise<void> {
   try {
     const res = await companyStore.updateCompany({
       name: companyForm.name ?? '',
+      email: companyForm.email,
+      website: companyForm.website,
       ico: companyForm.ico,
       tax_id: companyForm.ico,
       vat_id: companyForm.vat_id,
@@ -417,7 +424,27 @@ async function updateCompanyData(): Promise<void> {
         </BaseInputGroup>
 
         <BaseInputGroup :label="$t('settings.company_info.phone')">
-          <BaseInput v-model="companyForm.address.phone" />
+          <BaseInput v-model="companyForm.address.phone" type="tel" />
+        </BaseInputGroup>
+
+        <BaseInputGroup
+          :label="$t('settings.company_info.email')"
+          :error="v$.email.$error && v$.email.$errors[0]?.$message"
+        >
+          <BaseInput
+            v-model="companyForm.email"
+            type="email"
+            :invalid="v$.email.$error"
+            @blur="v$.email.$touch()"
+          />
+        </BaseInputGroup>
+
+        <BaseInputGroup :label="$t('settings.company_info.website')">
+          <BaseInput
+            v-model="companyForm.website"
+            type="text"
+            placeholder="www.example.cz"
+          />
         </BaseInputGroup>
 
         <BaseInputGroup

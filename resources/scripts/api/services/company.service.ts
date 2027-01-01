@@ -10,6 +10,8 @@ import type { CompanyMailConfig, MailConfig, TestMailPayload } from '@/scripts/t
 
 export interface UpdateCompanyPayload {
   name: string
+  email?: string | null
+  website?: string | null
   ico?: string | null
   vat_id?: string | null
   tax_id?: string | null

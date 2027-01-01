@@ -600,7 +600,10 @@ export const useInvoiceStore = defineStore('invoice', {
 
         const now = new Date()
         this.newInvoice.invoice_date = formatDate(now, dateFormat)
-        this.newInvoice.taxable_supply_date = formatDate(now, 'YYYY-MM-DD')
+        const isNonVatRegime =
+          this.newInvoice.vat_regime === 'non_vat_payer'
+          || this.newInvoice.vat_regime === 'identified_person_domestic'
+        this.newInvoice.taxable_supply_date = isNonVatRegime ? '' : formatDate(now, 'YYYY-MM-DD')
         this.newInvoice.payment_method = 'bank_transfer'
 
         if (companySettings.invoice_set_due_date_automatically === 'YES') {
