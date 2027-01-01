@@ -1,33 +1,34 @@
 <template>
   <!--
-    The InvoiceShelf mark in its indigo tile, drawn into a 48 x 48 area of the
-    parent <svg>: the receipt in white, and the check on a solid white badge.
-    The same art as the phone app icon and the favicon.
+    Brand mark in its dark tile, using the exact paths from
+    public/Servicenow-developer-EU-Jiri-nemec-logo.svg.
   -->
   <defs>
     <linearGradient :id="gradientId" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" style="stop-color: var(--color-hero-to)" />
-      <stop offset="1" style="stop-color: var(--color-hero-from)" />
+      <stop offset="0" stop-color="#1e1e2e" />
+      <stop offset="1" stop-color="#14141e" />
     </linearGradient>
   </defs>
   <rect width="48" height="48" rx="11" :fill="`url(#${gradientId})`" />
-  <g transform="translate(23 24) scale(0.8) translate(-24 -24)" fill="none">
+  <rect
+    x="0.5"
+    y="0.5"
+    width="47"
+    height="47"
+    rx="10.5"
+    stroke="#ffffff"
+    stroke-opacity="0.12"
+    stroke-width="1"
+    fill="none"
+  />
+  <g transform="translate(5 14.05) scale(0.204224)">
     <path
-      d="M12,11 a4,4 0 0 1 4,-4 h16 a4,4 0 0 1 4,4 v22 l-2,4 l-2,-4 l-2,4 l-2,-4 l-2,4 l-2,-4 l-2,4 l-2,-4 l-2,4 l-2,-4 l-2,4 l-2,-4 Z"
-      stroke="#fff"
-      stroke-width="3"
-      stroke-linejoin="round"
+      fill="#ffffff"
+      d="M137.32,0c-16.13,0-31.1,8.13-40.09,21.05,2.38,2.59,4.76,5.33,7.12,8.14,6.83-11.45,19.37-18.79,32.97-18.79,21.15,0,38.35,17.2,38.35,38.35s-17.2,38.35-38.35,38.35c-12.28,0-21.61-6.19-27.28-11.39-6.29-5.77-12.94-13.9-19.37-21.76-13.63-16.66-26.51-32.39-40.05-32.39-2.87,0-5.2,2.33-5.2,5.2v40.98c0,2.87,2.33,5.2,5.2,5.2s5.2-2.33,5.2-5.2v-34.3c8.01,4.13,17.89,16.21,26.81,27.1,6.66,8.14,13.56,16.56,20.39,22.83,10.07,9.24,21.93,14.12,34.3,14.12,26.88,0,48.74-21.86,48.74-48.74S164.2,0,137.32,0Z"
     />
-    <path d="M17 16h14M17 21.5h9" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="0.7" />
-    <!-- A ring in the tile's own colour keeps the badge clear of the receipt -->
-    <circle cx="33" cy="33" r="11.4" style="fill: color-mix(in srgb, var(--color-hero-from) 63%, var(--color-hero-to))" />
-    <circle cx="33" cy="33" r="9" fill="#fff" />
     <path
-      d="M29.2 33.2 l2.6 2.7 l4.6 -5.6"
-      stroke-width="3"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      style="stroke: var(--color-hero-to)"
+      fill="#6cc071"
+      d="M135.44,24.55c-2.87,0-5.2,2.33-5.2,5.2v34.3c-8.01-4.13-17.89-16.21-26.81-27.1-6.66-8.14-13.56-16.56-20.39-22.83C72.97,4.88,61.11,0,48.74,0,21.86,0,0,21.86,0,48.74s21.86,48.74,48.74,48.74c16.13,0,31.1-8.13,40.09-21.05-2.38-2.59-4.76-5.33-7.12-8.14-6.83,11.45-19.37,18.79-32.97,18.79-21.15,0-38.35-17.2-38.35-38.35S27.6,10.39,48.74,10.39c12.29,0,21.61,6.19,27.28,11.39,6.29,5.77,12.94,13.9,19.37,21.76,13.63,16.66,26.51,32.39,40.05,32.39,2.87,0,5.2-2.33,5.2-5.2V29.75c0-2.87-2.33-5.2-5.2-5.2Z"
     />
   </g>
 </template>
